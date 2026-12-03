@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   AlertCircle,
+  AlertTriangle,
   ArrowLeft,
   Camera,
   CameraOff,
@@ -9,7 +10,6 @@ import {
   CheckCircle2,
   Clock,
   Copy,
-  Loader2,
   Mic,
   MicOff,
   RefreshCw,
@@ -28,6 +28,25 @@ import {
 } from "../lib/api";
 import { DeviceSettingsModal } from "../components/DeviceSettingsModal";
 import { InstantWebRTCSession } from "../components/InstantWebRTCSession";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Separator } from "@/components/ui/separator";
+import { Spinner } from "@/components/ui/spinner";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 const DISPLAY_NAME_STORAGE_KEY = "mcp:instant:displayName";
 
@@ -338,7 +357,7 @@ export default function InstantVideoSession() {
   const sessionTitle = meetingInfo?.meeting?.title || "1:1 Video Session";
 
   return (
-    <div className="fixed inset-0 z-250 flex flex-col overflow-hidden bg-[#070a0f] text-white select-none">
+    <div className="dark fixed inset-0 z-40 flex flex-col overflow-hidden bg-[#070a0f] text-white select-none">
       {/* Ambient glow */}
       <div className="pointer-events-none absolute inset-0 opacity-40" aria-hidden>
         <div className="absolute -top-32 -right-32 h-96 w-96 rounded-full bg-[#44666C]/25 blur-[100px]" />
@@ -348,27 +367,42 @@ export default function InstantVideoSession() {
       {/* Header */}
       <header className="relative z-10 shrink-0 border-b border-white/8 bg-[#0c1219]/85 backdrop-blur-xl">
         <div className="flex items-center gap-2 sm:gap-4 px-3 py-2.5 sm:px-5 sm:py-3.5">
-          <button
+          <Button
             type="button"
+            variant="outline"
             onClick={() => navigate("/")}
-            className="inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-medium text-stone-200 transition hover:bg-white/10 cursor-pointer"
+            className="rounded-xl border-white/10 bg-white/5 text-stone-200 hover:bg-white/10 hover:text-white"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline">Home</span>
-          </button>
+          </Button>
+
+          {/* MindCurePath Brand Lockup */}
+          <div className="flex items-center gap-2 shrink-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-[#44666C] to-[#2d4a52] p-1.5 shadow-lg shadow-black/20">
+              <img
+                src="/white-logo.png"
+                alt="MindCurePath"
+                draggable={false}
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <span className="hidden md:inline-block text-sm font-semibold tracking-tight text-white">
+              Mind<span className="text-[#7eb8aa]">Cure</span>Path
+            </span>
+          </div>
+
+          <Separator orientation="vertical" className="hidden md:block h-6 bg-white/10" />
 
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-[#44666C] to-[#2d4a52] shadow-lg shadow-black/20">
-              <Video className="h-4 w-4 text-white" />
-            </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <h1 className="truncate text-sm font-semibold tracking-tight text-white sm:text-base">
                   {sessionTitle}
                 </h1>
-                <span className="hidden sm:inline-flex items-center rounded-full border border-[#7eb8aa]/30 bg-[#44666C]/25 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-[#a8d4c4]">
+                <Badge className="hidden sm:inline-flex border-[#7eb8aa]/30 bg-[#44666C]/25 text-[#a8d4c4] text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5">
                   1:1 Room
-                </span>
+                </Badge>
               </div>
               <p className="truncate text-xs text-stone-500">
                 MindCurePath Video · Room {roomCode || "—"}
@@ -377,10 +411,12 @@ export default function InstantVideoSession() {
           </div>
 
           {meetingInfo?.active && (
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={handleCopyLink}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-medium text-stone-200 transition hover:bg-white/10 cursor-pointer"
+              className="shrink-0 rounded-xl border-white/10 bg-white/5 text-xs font-medium text-stone-200 hover:bg-white/10 hover:text-white"
             >
               {copiedLink ? (
                 <>
@@ -393,68 +429,86 @@ export default function InstantVideoSession() {
                   <span className="hidden sm:inline">Copy Link</span>
                 </>
               )}
-            </button>
+            </Button>
           )}
 
-          <div className="hidden md:flex items-center gap-1.5 rounded-lg border border-white/5 bg-white/3 px-2.5 py-1.5 text-[11px] text-stone-500">
+          <Badge
+            variant="outline"
+            className="hidden md:inline-flex items-center gap-1.5 rounded-lg border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-normal text-stone-400"
+          >
             <Shield className="h-3.5 w-3.5 text-[#7eb8aa]/80" />
             <span>Private 1:1 session</span>
-          </div>
+          </Badge>
         </div>
       </header>
 
       <main className="relative z-1 flex min-h-0 flex-1 flex-col overflow-hidden">
         {loading ? (
           <div className="flex flex-1 flex-col items-center justify-center gap-4 p-8">
-            <Loader2 className="h-10 w-10 text-[#7eb8aa] animate-spin" />
+            <img
+              src="/white-logo.png"
+              alt="MindCurePath"
+              draggable={false}
+              className="h-10 w-auto object-contain"
+            />
+            <Spinner className="size-8 text-[#7eb8aa]" />
             <p className="text-sm text-stone-400">Checking meeting room…</p>
           </div>
         ) : errorMessage || roomBlockMessage || !meetingInfo?.active || meetingInfo?.isFull ? (
           <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
-            <div className="w-full max-w-md rounded-2xl border border-white/10 bg-[#0c1219]/90 p-7 shadow-2xl space-y-5">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400">
-                <AlertCircle className="h-7 w-7" />
-              </div>
-              <div className="space-y-2">
-                <h2 className="text-xl font-semibold text-white">
-                  {roomBlockMessage || meetingInfo?.isFull
-                    ? "Session Is Full (2/2)"
-                    : meetingInfo?.reason === "ENDED"
-                      ? "Session Ended"
-                      : meetingInfo?.reason === "EXPIRED"
-                        ? "Link Expired"
-                        : "Unavailable Meeting Link"}
-                </h2>
-                <p className="text-sm text-stone-400 leading-relaxed">
-                  {roomBlockMessage ||
-                    (meetingInfo?.isFull
-                      ? "This 1:1 video session already has 2 participants connected."
-                      : errorMessage ||
-                        meetingInfo?.message ||
-                        "This meeting link is invalid or no longer active.")}
-                </p>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-3">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRoomBlockMessage(null);
-                    setHasJoinedCall(false);
-                    void loadMeetingInfo();
-                  }}
-                  className="flex-1 inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-stone-200 hover:bg-white/10 transition cursor-pointer"
-                >
-                  <RefreshCw className="h-4 w-4" />
-                  Refresh
-                </button>
-                <Link
-                  to="/"
-                  className="flex-1 inline-flex items-center justify-center rounded-xl bg-[#44666C] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#365a62] transition"
-                >
-                  MindCurePath Home
-                </Link>
-              </div>
-            </div>
+            <Card className="w-full max-w-md rounded-2xl border-white/10 bg-[#0c1219]/90 text-white shadow-2xl py-0">
+              <CardContent className="p-7 space-y-5">
+                <img
+                  src="/white-logo.png"
+                  alt="MindCurePath"
+                  draggable={false}
+                  className="mx-auto h-9 w-auto object-contain opacity-90"
+                />
+                <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400">
+                  <AlertCircle className="h-7 w-7" />
+                </div>
+                <div className="space-y-2">
+                  <h2 className="text-xl font-semibold text-white">
+                    {roomBlockMessage || meetingInfo?.isFull
+                      ? "Session Is Full (2/2)"
+                      : meetingInfo?.reason === "ENDED"
+                        ? "Session Ended"
+                        : meetingInfo?.reason === "EXPIRED"
+                          ? "Link Expired"
+                          : "Unavailable Meeting Link"}
+                  </h2>
+                  <p className="text-sm text-stone-400 leading-relaxed">
+                    {roomBlockMessage ||
+                      (meetingInfo?.isFull
+                        ? "This 1:1 video session already has 2 participants connected."
+                        : errorMessage ||
+                          meetingInfo?.message ||
+                          "This meeting link is invalid or no longer active.")}
+                  </p>
+                </div>
+                <div className="flex flex-col sm:flex-row gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setRoomBlockMessage(null);
+                      setHasJoinedCall(false);
+                      void loadMeetingInfo();
+                    }}
+                    className="flex-1 rounded-xl border-white/10 bg-white/5 text-stone-200 hover:bg-white/10 hover:text-white"
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    Refresh
+                  </Button>
+                  <Button
+                    asChild
+                    className="flex-1 rounded-xl bg-[#44666C] hover:bg-[#365a62] text-white"
+                  >
+                    <Link to="/">MindCurePath Home</Link>
+                  </Button>
+                </div>
+              </CardContent>
+            </Card>
           </div>
         ) : hasJoinedCall ? (
           <InstantWebRTCSession
@@ -486,46 +540,64 @@ export default function InstantVideoSession() {
           /* Pre-join Lobby & Device Check */
           <div className="flex flex-1 flex-col overflow-y-auto px-4 py-6 sm:px-8 sm:py-8 max-w-5xl mx-auto w-full">
             {/* Banner */}
-            <div className="mb-6 rounded-2xl border border-[#44666C]/40 bg-linear-to-r from-[#0c161d] via-[#102026] to-[#0c161d] p-5 sm:p-6 shadow-xl">
-              <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-                <div className="space-y-1.5">
-                  <div className="inline-flex items-center gap-2 rounded-lg bg-[#44666C]/30 border border-[#7eb8aa]/30 px-3 py-1 text-xs font-semibold text-[#a8d4c4]">
-                    <Video className="w-3.5 h-3.5" />
-                    <span>1:1 Private Video Session</span>
+            <Card className="mb-6 rounded-2xl border-[#44666C]/40 bg-linear-to-r from-[#0c161d] via-[#102026] to-[#0c161d] text-white shadow-xl py-0">
+              <CardContent className="p-5 sm:p-6">
+                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <Badge className="bg-[#44666C]/35 border-[#7eb8aa]/30 text-[#a8d4c4] hover:bg-[#44666C]/40 rounded-lg px-2.5 py-1 gap-1.5">
+                        <Video className="w-3.5 h-3.5" />
+                        <span>1:1 Private Video Session</span>
+                      </Badge>
+                      <div className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/30 px-2.5 py-1 text-xs font-medium text-stone-200">
+                        <img
+                          src="/white-logo.png"
+                          alt="MindCurePath"
+                          draggable={false}
+                          className="h-3.5 w-auto object-contain"
+                        />
+                        <span>
+                          Mind<span className="text-[#7eb8aa]">Cure</span>Path
+                        </span>
+                      </div>
+                    </div>
+                    <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+                      {sessionTitle}
+                    </h2>
+                    <p className="text-sm text-stone-300 max-w-2xl">
+                      Enter your name, check your camera and microphone, and join the 1:1 call. No account sign-in is required.
+                    </p>
                   </div>
-                  <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
-                    {sessionTitle}
-                  </h2>
-                  <p className="text-sm text-stone-300 max-w-2xl">
-                    Enter your name, check your camera and microphone, and join the 1:1 call. No account sign-in is required.
-                  </p>
-                </div>
 
-                <div className="shrink-0 flex flex-col items-start md:items-end gap-1.5 bg-black/40 border border-white/10 rounded-xl px-4 py-3">
-                  <div className="flex items-center gap-2 text-xs text-stone-300 font-medium">
-                    <Users className="h-3.5 w-3.5 text-[#7eb8aa]" />
-                    <span>
-                      {meetingInfo.participantCount === 1
-                        ? "1 person is already in the room"
-                        : "Room is ready (0/2 joined)"}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-2 text-xs text-stone-400">
-                    <Clock className="h-3.5 w-3.5 text-[#7eb8aa]" />
-                    <span>
-                      {meetingInfo.meeting?.durationMinutes
-                        ? `${meetingInfo.meeting.durationMinutes} min session limit`
-                        : "No fixed time limit"}
-                    </span>
+                  <div className="shrink-0 flex flex-col items-start md:items-end gap-1.5 bg-black/40 border border-white/10 rounded-xl px-4 py-3">
+                    <div className="flex items-center gap-2 text-xs text-stone-300 font-medium">
+                      <Users className="h-3.5 w-3.5 text-[#7eb8aa]" />
+                      <span>
+                        {meetingInfo.participantCount === 1
+                          ? "1 person is already in the room"
+                          : "Room is ready (0/2 joined)"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2 text-xs text-stone-400">
+                      <Clock className="h-3.5 w-3.5 text-[#7eb8aa]" />
+                      <span>
+                        {meetingInfo.meeting?.durationMinutes
+                          ? `${meetingInfo.meeting.durationMinutes} min session limit`
+                          : "No fixed time limit"}
+                      </span>
+                    </div>
                   </div>
                 </div>
-              </div>
-            </div>
+              </CardContent>
+            </Card>
 
             {mediaError && (
-              <div className="mb-6 rounded-xl border border-amber-500/30 bg-amber-950/40 p-4 text-sm text-amber-200">
-                {mediaError}
-              </div>
+              <Alert className="mb-6 rounded-xl border-amber-500/30 bg-amber-950/40 text-amber-200">
+                <AlertTriangle className="h-4 w-4 text-amber-400" />
+                <AlertDescription className="text-amber-200">
+                  {mediaError}
+                </AlertDescription>
+              </Alert>
             )}
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
@@ -551,61 +623,82 @@ export default function InstantVideoSession() {
 
                   <div className="absolute top-3 left-3 flex items-center gap-2">
                     {isVideoOn && localStream && localStream.getVideoTracks().length > 0 ? (
-                      <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-black/60 backdrop-blur-md px-3 py-1 text-xs font-medium text-emerald-300">
+                      <Badge className="border-emerald-500/40 bg-black/60 backdrop-blur-md text-emerald-300 px-3 py-1 gap-1.5">
                         <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
                         <span>Camera working</span>
-                      </div>
+                      </Badge>
                     ) : (
-                      <div className="inline-flex items-center gap-1.5 rounded-full border border-stone-600 bg-black/60 backdrop-blur-md px-3 py-1 text-xs font-medium text-stone-300">
+                      <Badge className="border-stone-600 bg-black/60 backdrop-blur-md text-stone-300 px-3 py-1 gap-1.5">
                         <CameraOff className="h-3.5 w-3.5 text-stone-400" />
                         <span>Camera off</span>
-                      </div>
+                      </Badge>
                     )}
                   </div>
 
                   <div className="absolute bottom-3 inset-x-3 flex items-center justify-center gap-3 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2 rounded-xl">
-                    <button
-                      type="button"
-                      onClick={toggleMic}
-                      className={`flex h-11 w-11 items-center justify-center rounded-xl transition border cursor-pointer ${
-                        isAudioOn
-                          ? "bg-white/15 border-white/20 text-white hover:bg-white/25"
-                          : "bg-red-500/80 border-red-500 text-white hover:bg-red-600"
-                      }`}
-                      title={isAudioOn ? "Mute Microphone" : "Unmute Microphone"}
-                    >
-                      {isAudioOn ? (
-                        <Mic className="h-5 w-5" />
-                      ) : (
-                        <MicOff className="h-5 w-5" />
-                      )}
-                    </button>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          size="icon"
+                          onClick={toggleMic}
+                          className={`h-11 w-11 rounded-xl border ${
+                            isAudioOn
+                              ? "bg-white/15 border-white/20 text-white hover:bg-white/25"
+                              : "bg-red-500/80 border-red-500 text-white hover:bg-red-600"
+                          }`}
+                        >
+                          {isAudioOn ? (
+                            <Mic className="h-5 w-5" />
+                          ) : (
+                            <MicOff className="h-5 w-5" />
+                          )}
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent className="dark z-[300]">
+                        {isAudioOn ? "Mute Microphone" : "Unmute Microphone"}
+                      </TooltipContent>
+                    </Tooltip>
 
-                    <button
-                      type="button"
-                      onClick={toggleCamera}
-                      className={`flex h-11 w-11 items-center justify-center rounded-xl transition border cursor-pointer ${
-                        isVideoOn
-                          ? "bg-white/15 border-white/20 text-white hover:bg-white/25"
-                          : "bg-red-500/80 border-red-500 text-white hover:bg-red-600"
-                      }`}
-                      title={isVideoOn ? "Turn Camera Off" : "Turn Camera On"}
-                    >
-                      {isVideoOn ? (
-                        <Camera className="h-5 w-5" />
-                      ) : (
-                        <CameraOff className="h-5 w-5" />
-                      )}
-                    </button>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          size="icon"
+                          onClick={toggleCamera}
+                          className={`h-11 w-11 rounded-xl border ${
+                            isVideoOn
+                              ? "bg-white/15 border-white/20 text-white hover:bg-white/25"
+                              : "bg-red-500/80 border-red-500 text-white hover:bg-red-600"
+                          }`}
+                        >
+                          {isVideoOn ? (
+                            <Camera className="h-5 w-5" />
+                          ) : (
+                            <CameraOff className="h-5 w-5" />
+                          )}
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent className="dark z-[300]">
+                        {isVideoOn ? "Turn Camera Off" : "Turn Camera On"}
+                      </TooltipContent>
+                    </Tooltip>
 
-                    <button
-                      type="button"
-                      onClick={() => setShowDeviceSettings(true)}
-                      className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 border border-white/20 text-white hover:bg-white/25 transition cursor-pointer"
-                      title="Device Settings"
-                    >
-                      <Settings className="h-5 w-5" />
-                    </button>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          size="icon"
+                          onClick={() => setShowDeviceSettings(true)}
+                          className="h-11 w-11 rounded-xl bg-white/15 border border-white/20 text-white hover:bg-white/25"
+                        >
+                          <Settings className="h-5 w-5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent className="dark z-[300]">
+                        Device Settings
+                      </TooltipContent>
+                    </Tooltip>
                   </div>
                 </div>
                 <p className="text-xs text-stone-400 text-center">
@@ -615,113 +708,131 @@ export default function InstantVideoSession() {
 
               {/* Right Column: Name, Mic/Speaker Check, Join */}
               <div className="lg:col-span-5 flex flex-col gap-4">
-                <form
-                  onSubmit={handleJoinSession}
-                  className="rounded-2xl border border-white/10 bg-linear-to-b from-white/6 to-white/2 p-5 flex flex-col gap-3"
-                >
-                  <label
-                    htmlFor="instant-display-name"
-                    className="text-sm font-semibold text-white"
-                  >
-                    Your Name
-                  </label>
-                  <input
-                    id="instant-display-name"
-                    type="text"
-                    value={displayName}
-                    onChange={(e) => {
-                      setDisplayName(e.target.value);
-                      if (nameError) setNameError(null);
-                    }}
-                    placeholder="Enter your full name"
-                    maxLength={80}
-                    className="w-full rounded-xl border border-white/15 bg-black/40 px-4 py-3 text-sm text-white placeholder-stone-500 focus:border-[#7eb8aa] focus:outline-none select-text"
-                  />
-                  {nameError && (
-                    <p className="text-xs text-red-400">{nameError}</p>
-                  )}
+                <Card className="rounded-2xl border-white/10 bg-linear-to-b from-white/6 to-white/2 text-white py-0">
+                  <CardContent className="p-5">
+                    <form
+                      onSubmit={handleJoinSession}
+                      className="flex flex-col gap-3"
+                    >
+                      <Label
+                        htmlFor="instant-display-name"
+                        className="text-sm font-semibold text-white"
+                      >
+                        Your Name
+                      </Label>
+                      <Input
+                        id="instant-display-name"
+                        type="text"
+                        value={displayName}
+                        onChange={(e) => {
+                          setDisplayName(e.target.value);
+                          if (nameError) setNameError(null);
+                        }}
+                        placeholder="Enter your full name"
+                        maxLength={80}
+                        className="h-11 rounded-xl border-white/15 bg-black/40 px-4 text-sm text-white placeholder:text-stone-500 focus-visible:border-[#7eb8aa] select-text"
+                      />
+                      {nameError && (
+                        <p className="text-xs text-red-400">{nameError}</p>
+                      )}
 
-                  <button
-                    type="submit"
-                    className="mt-1 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#44666C] hover:bg-[#365a62] px-5 py-3 text-sm font-bold text-white transition shadow-lg shadow-[#44666C]/25 cursor-pointer"
-                  >
-                    <Video className="h-4 w-4" />
-                    <span>Join 1:1 Video Call</span>
-                  </button>
-                </form>
+                      <Button
+                        type="submit"
+                        className="mt-1 w-full h-11 rounded-xl bg-[#44666C] hover:bg-[#365a62] text-sm font-bold text-white shadow-lg shadow-[#44666C]/25"
+                      >
+                        <Video className="h-4 w-4" />
+                        <span>Join 1:1 Video Call</span>
+                      </Button>
+                    </form>
+                  </CardContent>
+                </Card>
 
                 {/* Mic Meter */}
-                <div className="rounded-2xl border border-white/10 bg-white/4 p-5">
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
+                <Card className="rounded-2xl border-white/10 bg-white/4 text-white py-0">
+                  <CardHeader className="p-5 pb-3 flex-row items-center justify-between space-y-0">
+                    <div className="flex items-center gap-2.5">
                       <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#44666C]/30 text-[#7eb8aa]">
                         <Mic className="h-4 w-4" />
                       </div>
                       <div>
-                        <h3 className="text-sm font-semibold text-white">
+                        <CardTitle className="text-sm font-semibold text-white">
                           Microphone Test
-                        </h3>
-                        <p className="text-[11px] text-stone-400">
+                        </CardTitle>
+                        <CardDescription className="text-[11px] text-stone-400">
                           Speak to test audio level
-                        </p>
+                        </CardDescription>
                       </div>
                     </div>
-                    <span className="text-xs font-medium text-stone-300">
+                    <Badge
+                      variant={isAudioOn ? "outline" : "secondary"}
+                      className={
+                        isAudioOn
+                          ? "border-emerald-500/30 text-emerald-400"
+                          : "text-stone-400"
+                      }
+                    >
                       {isAudioOn ? "Active" : "Muted"}
-                    </span>
-                  </div>
+                    </Badge>
+                  </CardHeader>
 
-                  <div className="flex items-center gap-1.5 h-6 bg-black/40 rounded-lg px-2.5 py-1 border border-white/10">
-                    {Array.from({ length: 18 }).map((_, idx) => {
-                      const threshold = (idx + 1) * (100 / 18);
-                      const isBarLit = isAudioOn && audioLevel >= threshold;
-                      return (
-                        <div
-                          key={idx}
-                          className={`flex-1 rounded-full transition-all duration-75 ${
-                            isBarLit
-                              ? idx > 13
-                                ? "bg-amber-400 h-4"
-                                : "bg-[#7eb8aa] h-3.5"
-                              : "bg-white/10 h-1.5"
-                          }`}
-                        />
-                      );
-                    })}
-                  </div>
-                </div>
+                  <CardContent className="px-5 pb-5 pt-0">
+                    <div className="flex items-center gap-1.5 h-6 bg-black/40 rounded-lg px-2.5 py-1 border border-white/10">
+                      {Array.from({ length: 18 }).map((_, idx) => {
+                        const threshold = (idx + 1) * (100 / 18);
+                        const isBarLit = isAudioOn && audioLevel >= threshold;
+                        return (
+                          <div
+                            key={idx}
+                            className={`flex-1 rounded-full transition-all duration-75 ${
+                              isBarLit
+                                ? idx > 13
+                                  ? "bg-amber-400 h-4"
+                                  : "bg-[#7eb8aa] h-3.5"
+                                : "bg-white/10 h-1.5"
+                            }`}
+                          />
+                        );
+                      })}
+                    </div>
+                  </CardContent>
+                </Card>
 
                 {/* Speaker Test */}
-                <div className="rounded-2xl border border-white/10 bg-white/4 p-5">
-                  <div className="flex items-center gap-2 mb-2.5">
+                <Card className="rounded-2xl border-white/10 bg-white/4 text-white py-0">
+                  <CardHeader className="p-5 pb-2 flex-row items-center gap-2.5 space-y-0">
                     <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#44666C]/30 text-[#7eb8aa]">
                       <Volume2 className="h-4 w-4" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-semibold text-white">
+                      <CardTitle className="text-sm font-semibold text-white">
                         Speaker Test
-                      </h3>
-                      <p className="text-[11px] text-stone-400">
+                      </CardTitle>
+                      <CardDescription className="text-[11px] text-stone-400">
                         Verify audio playback
-                      </p>
+                      </CardDescription>
                     </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleTestSpeaker}
-                    disabled={isTestingSpeaker}
-                    className={`w-full inline-flex items-center justify-center gap-2 rounded-xl border border-white/10 px-4 py-2.5 text-xs font-semibold transition cursor-pointer ${
-                      isTestingSpeaker
-                        ? "bg-[#44666C] text-white border-transparent"
-                        : "bg-white/5 text-stone-200 hover:bg-white/10"
-                    }`}
-                  >
-                    <Volume2 className="h-4 w-4" />
-                    <span>
-                      {isTestingSpeaker ? "Playing Test Chime…" : "Play Test Sound"}
-                    </span>
-                  </button>
-                </div>
+                  </CardHeader>
+                  <CardContent className="px-5 pb-5 pt-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={handleTestSpeaker}
+                      disabled={isTestingSpeaker}
+                      className={`w-full rounded-xl border-white/10 text-xs font-semibold ${
+                        isTestingSpeaker
+                          ? "bg-[#44666C] text-white border-transparent hover:bg-[#44666C]"
+                          : "bg-white/5 text-stone-200 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      <Volume2 className="h-4 w-4" />
+                      <span>
+                        {isTestingSpeaker
+                          ? "Playing Test Chime…"
+                          : "Play Test Sound"}
+                      </span>
+                    </Button>
+                  </CardContent>
+                </Card>
               </div>
             </div>
           </div>

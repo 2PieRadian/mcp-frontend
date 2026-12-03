@@ -10,7 +10,6 @@ import {
   PhoneOff,
   Send,
   Settings,
-  Users,
   Video,
   VideoOff,
   X,
@@ -19,6 +18,35 @@ import { useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import { DeviceSettingsModal } from "./DeviceSettingsModal";
 import { getInstantMeetingTurnCredentials } from "../lib/api";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 
 interface InstantPeerInfo {
   participantId: string;
@@ -864,74 +892,78 @@ export function InstantWebRTCSession({
     <div className="relative flex flex-1 flex-col lg:flex-row overflow-hidden bg-[#070a0f] select-none">
       {/* Toast Notification */}
       {toastMessage && (
-        <div
-          className={`absolute top-14 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full text-sm font-medium text-white shadow-lg transition-all ${
+        <Badge
+          className={`absolute top-14 left-1/2 -translate-x-1/2 z-50 px-5 py-2 rounded-full text-sm font-medium text-white shadow-lg border-0 ${
             toastMessage.type === "join" ? "bg-[#44666C]" : "bg-red-500"
           }`}
         >
           {toastMessage.message}
-        </div>
+        </Badge>
       )}
 
       {/* Timer Pill (Countdown if duration set, else elapsed timer) */}
-      <div
-        title={
-          remainingSeconds !== null && totalDurationSeconds
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <div
+            className={`absolute top-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold backdrop-blur-md border shadow-lg ${
+              remainingSeconds !== null && remainingSeconds <= 60
+                ? "bg-red-500/30 text-red-200 border-red-500/50"
+                : remainingSeconds !== null && remainingSeconds <= 300
+                  ? "bg-amber-500/30 text-amber-200 border-amber-500/50"
+                  : "bg-[#121a24]/90 text-stone-200 border-white/15"
+            }`}
+          >
+            <Clock className="w-3.5 h-3.5 text-[#7eb8aa]" />
+            <span className="font-mono text-sm tracking-wide">
+              {remainingSeconds !== null
+                ? formatTimer(remainingSeconds)
+                : formatTimer(elapsedSeconds)}
+            </span>
+            {remainingSeconds !== null && remainingSeconds <= 300 && remainingSeconds > 0 && (
+              <span className="text-[10px] uppercase font-bold text-amber-400 ml-1">
+                Ending soon
+              </span>
+            )}
+          </div>
+        </TooltipTrigger>
+        <TooltipContent className="dark z-[300]">
+          {remainingSeconds !== null && totalDurationSeconds
             ? `Session time remaining (${Math.round(totalDurationSeconds / 60)}m limit)`
-            : "Session duration"
-        }
-        className={`absolute top-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold backdrop-blur-md border shadow-lg ${
-          remainingSeconds !== null && remainingSeconds <= 60
-            ? "bg-red-500/30 text-red-200 border-red-500/50"
-            : remainingSeconds !== null && remainingSeconds <= 300
-              ? "bg-amber-500/30 text-amber-200 border-amber-500/50"
-              : "bg-[#121a24]/90 text-stone-200 border-white/15"
-        }`}
-      >
-        <Clock className="w-3.5 h-3.5 text-[#7eb8aa]" />
-        <span className="font-mono text-sm tracking-wide">
-          {remainingSeconds !== null
-            ? formatTimer(remainingSeconds)
-            : formatTimer(elapsedSeconds)}
-        </span>
-        {remainingSeconds !== null && remainingSeconds <= 300 && remainingSeconds > 0 && (
-          <span className="text-[10px] uppercase font-bold text-amber-400 ml-1">
-            Ending soon
-          </span>
-        )}
-      </div>
+            : "Session duration"}
+        </TooltipContent>
+      </Tooltip>
 
       {/* Media Warning */}
       {mediaWarning && (
-        <div className="absolute top-16 left-4 z-40 max-w-sm rounded-xl border border-amber-500/30 bg-amber-950/80 px-3.5 py-2 text-xs text-amber-200 backdrop-blur-md">
+        <Badge className="absolute top-16 left-4 z-40 max-w-sm rounded-xl border border-amber-500/30 bg-amber-950/80 px-3.5 py-2 text-xs font-normal text-amber-200 backdrop-blur-md whitespace-normal">
           {mediaWarning}
-        </div>
+        </Badge>
       )}
 
       {/* Screen Sharing Indicator */}
       {isScreenSharing && (
-        <div className="absolute top-16 left-1/2 -translate-x-1/2 z-50 px-5 py-2.5 rounded-full text-sm font-medium text-white shadow-lg bg-blue-500/90 backdrop-blur-sm border border-blue-400/30 flex items-center gap-2">
+        <Badge className="absolute top-16 left-1/2 -translate-x-1/2 z-50 px-5 py-2 rounded-full text-sm font-medium text-white shadow-lg bg-blue-500/90 backdrop-blur-sm border border-blue-400/30 gap-2">
           <MonitorUp className="w-4 h-4" />
           You are sharing your screen
-        </div>
+        </Badge>
       )}
 
       {/* Mobile Chat Notification */}
       {chatNotification && (
-        <div
-          className="absolute bottom-24 left-4 right-4 lg:hidden z-40 bg-[#121a24] border border-[#44666C] rounded-xl p-4 shadow-2xl cursor-pointer"
+        <Card
+          className="absolute bottom-24 left-4 right-4 lg:hidden z-40 bg-[#121a24] border-[#44666C] rounded-xl shadow-2xl cursor-pointer py-0"
           onClick={() => setShowMobileChat(true)}
         >
-          <div className="flex items-center justify-between">
+          <CardContent className="p-4 flex items-center justify-between">
             <div className="pr-4">
               <div className="flex items-center gap-2 mb-1">
                 <p className="text-xs text-[#7eb8aa] font-medium">
                   New message from {chatNotification.senderName}
                 </p>
                 {unreadCount > 1 && (
-                  <span className="bg-[#44666C] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
+                  <Badge className="bg-[#44666C] text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">
                     {unreadCount} new
-                  </span>
+                  </Badge>
                 )}
               </div>
               <p className="text-sm text-stone-200 line-clamp-1">
@@ -941,8 +973,8 @@ export function InstantWebRTCSession({
             <div className="relative h-8 w-8 rounded-full bg-[#44666C]/20 flex items-center justify-center shrink-0">
               <MessageSquare className="w-4 h-4 text-[#7eb8aa]" />
             </div>
-          </div>
-        </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* Video Stage (70% desktop) */}
@@ -971,18 +1003,18 @@ export function InstantWebRTCSession({
                 {!remoteVideoEnabled && (
                   <div className="absolute inset-0 flex items-center justify-center bg-[#090d14]">
                     <div className="flex flex-col items-center gap-3">
-                      {remoteImage ? (
-                        <img
-                          src={remoteImage}
-                          alt={remoteName}
-                          draggable={false}
-                          className="h-20 w-20 rounded-full object-cover border border-white/15"
-                        />
-                      ) : (
-                        <div className="flex h-20 w-20 items-center justify-center rounded-full bg-[#44666C]/30 border border-[#7eb8aa]/30 text-2xl font-semibold text-[#7eb8aa]">
+                      <Avatar className="h-20 w-20 border border-white/15">
+                        {remoteImage ? (
+                          <AvatarImage
+                            src={remoteImage}
+                            alt={remoteName}
+                            draggable={false}
+                          />
+                        ) : null}
+                        <AvatarFallback className="bg-[#44666C]/30 text-2xl font-semibold text-[#7eb8aa]">
                           {remoteName.charAt(0).toUpperCase()}
-                        </div>
-                      )}
+                        </AvatarFallback>
+                      </Avatar>
                       <p className="text-base font-medium text-white">
                         {remoteName}
                       </p>
@@ -996,8 +1028,13 @@ export function InstantWebRTCSession({
               </>
             ) : (
               <div className="flex w-full h-full items-center justify-center flex-col gap-4 px-6 text-center text-stone-400">
-                <div className="w-16 h-16 rounded-2xl bg-[#44666C]/20 border border-[#7eb8aa]/20 flex items-center justify-center">
-                  <Users className="w-7 h-7 text-[#7eb8aa]" />
+                <div className="w-16 h-16 rounded-2xl bg-[#44666C]/20 border border-[#7eb8aa]/20 p-3 flex items-center justify-center">
+                  <img
+                    src="/white-logo.png"
+                    alt="MindCurePath"
+                    draggable={false}
+                    className="h-full w-full object-contain opacity-85"
+                  />
                 </div>
                 <div className="space-y-1 max-w-sm">
                   <p className="text-base font-semibold text-white">
@@ -1010,10 +1047,10 @@ export function InstantWebRTCSession({
                   </p>
                 </div>
                 {!remotePeer && (
-                  <button
+                  <Button
                     type="button"
                     onClick={copyMeetingLink}
-                    className="mt-1 inline-flex items-center gap-2 rounded-xl bg-[#44666C] hover:bg-[#365a62] px-4 py-2.5 text-xs font-semibold text-white transition cursor-pointer"
+                    className="mt-1 rounded-xl bg-[#44666C] hover:bg-[#365a62] px-4 py-2.5 text-xs font-semibold text-white gap-2"
                   >
                     {copiedLink ? (
                       <>
@@ -1026,22 +1063,22 @@ export function InstantWebRTCSession({
                         Copy Invite Link
                       </>
                     )}
-                  </button>
+                  </Button>
                 )}
               </div>
             )}
 
             {remotePeer && !remoteAudioEnabled && (
-              <div className="absolute top-4 right-4 flex items-center gap-1.5 rounded-full bg-red-500/85 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md">
+              <Badge className="absolute top-4 right-4 gap-1.5 rounded-full bg-red-500/85 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md border-0">
                 <MicOff className="h-3.5 w-3.5" />
                 <span className="hidden sm:inline">{remoteName} muted</span>
-              </div>
+              </Badge>
             )}
 
             {remotePeer && remoteVideoEnabled && remoteStream && !remoteScreenStream && (
-              <div className="absolute bottom-24 left-4 rounded-lg bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-md border border-white/10">
+              <Badge className="absolute bottom-24 left-4 rounded-lg bg-black/55 px-2.5 py-1 text-xs font-medium text-white backdrop-blur-md border-white/10">
                 {remoteName}
-              </div>
+              </Badge>
             )}
 
             {/* Local Video PIP */}
@@ -1100,58 +1137,79 @@ export function InstantWebRTCSession({
 
         {/* Controls Bar */}
         <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 sm:gap-3 rounded-3xl bg-[#121a24]/90 px-3 sm:px-6 py-2 sm:py-3 shadow-2xl backdrop-blur-xl border border-white/10 w-[95%] max-w-max justify-center overflow-x-auto whitespace-nowrap">
-          <button
-            type="button"
-            onClick={toggleAudio}
-            title={isAudioEnabled ? "Mute Microphone" : "Unmute Microphone"}
-            className={`flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full transition shrink-0 cursor-pointer ${
-              isAudioEnabled
-                ? "bg-white/10 text-white hover:bg-white/20"
-                : "bg-red-500 text-white hover:bg-red-600"
-            }`}
-          >
-            {isAudioEnabled ? (
-              <Mic className="h-4 w-4 sm:h-5 sm:w-5" />
-            ) : (
-              <MicOff className="h-4 w-4 sm:h-5 sm:w-5" />
-            )}
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                size="icon"
+                onClick={toggleAudio}
+                className={`h-10 w-10 sm:h-12 sm:w-12 rounded-full shrink-0 ${
+                  isAudioEnabled
+                    ? "bg-white/10 text-white hover:bg-white/20"
+                    : "bg-red-500 text-white hover:bg-red-600"
+                }`}
+              >
+                {isAudioEnabled ? (
+                  <Mic className="h-4 w-4 sm:h-5 sm:w-5" />
+                ) : (
+                  <MicOff className="h-4 w-4 sm:h-5 sm:w-5" />
+                )}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent className="dark z-[300]">
+              {isAudioEnabled ? "Mute Microphone" : "Unmute Microphone"}
+            </TooltipContent>
+          </Tooltip>
 
-          <button
-            type="button"
-            onClick={toggleVideo}
-            title={isVideoEnabled ? "Turn Camera Off" : "Turn Camera On"}
-            className={`flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full transition shrink-0 cursor-pointer ${
-              isVideoEnabled
-                ? "bg-white/10 text-white hover:bg-white/20"
-                : "bg-red-500 text-white hover:bg-red-600"
-            }`}
-          >
-            {isVideoEnabled ? (
-              <Video className="h-4 w-4 sm:h-5 sm:w-5" />
-            ) : (
-              <VideoOff className="h-4 w-4 sm:h-5 sm:w-5" />
-            )}
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                size="icon"
+                onClick={toggleVideo}
+                className={`h-10 w-10 sm:h-12 sm:w-12 rounded-full shrink-0 ${
+                  isVideoEnabled
+                    ? "bg-white/10 text-white hover:bg-white/20"
+                    : "bg-red-500 text-white hover:bg-red-600"
+                }`}
+              >
+                {isVideoEnabled ? (
+                  <Video className="h-4 w-4 sm:h-5 sm:w-5" />
+                ) : (
+                  <VideoOff className="h-4 w-4 sm:h-5 sm:w-5" />
+                )}
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent className="dark z-[300]">
+              {isVideoEnabled ? "Turn Camera Off" : "Turn Camera On"}
+            </TooltipContent>
+          </Tooltip>
 
-          <button
-            type="button"
-            onClick={toggleScreenShare}
-            title={isScreenSharing ? "Stop Screen Share" : "Share Screen"}
-            className={`flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full transition shrink-0 cursor-pointer ${
-              isScreenSharing
-                ? "bg-blue-500 text-white hover:bg-blue-600"
-                : "bg-white/10 text-white hover:bg-white/20"
-            }`}
-          >
-            <MonitorUp className="h-4 w-4 sm:h-5 sm:w-5" />
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                size="icon"
+                onClick={toggleScreenShare}
+                className={`h-10 w-10 sm:h-12 sm:w-12 rounded-full shrink-0 ${
+                  isScreenSharing
+                    ? "bg-blue-500 text-white hover:bg-blue-600"
+                    : "bg-white/10 text-white hover:bg-white/20"
+                }`}
+              >
+                <MonitorUp className="h-4 w-4 sm:h-5 sm:w-5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent className="dark z-[300]">
+              {isScreenSharing ? "Stop Screen Share" : "Share Screen"}
+            </TooltipContent>
+          </Tooltip>
 
-          <button
+          <Button
             type="button"
+            size="icon"
             onClick={() => setShowMobileChat(true)}
-            title="Chat & Participants"
-            className="lg:hidden flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 shrink-0 relative cursor-pointer"
+            className="lg:hidden h-10 w-10 sm:h-12 sm:w-12 rounded-full bg-white/10 text-white hover:bg-white/20 shrink-0 relative"
           >
             <MessageSquare className="h-4 w-4 sm:h-5 sm:w-5" />
             {unreadCount > 0 && (
@@ -1159,30 +1217,37 @@ export function InstantWebRTCSession({
                 {unreadCount > 9 ? "9+" : unreadCount}
               </span>
             )}
-          </button>
+          </Button>
 
-          <button
-            type="button"
-            onClick={() => setShowSettings(true)}
-            title="Audio & Video Settings"
-            className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-full bg-white/10 text-white transition hover:bg-white/20 shrink-0 cursor-pointer"
-          >
-            <Settings className="h-4 w-4 sm:h-5 sm:w-5" />
-          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                type="button"
+                size="icon"
+                onClick={() => setShowSettings(true)}
+                className="h-10 w-10 sm:h-12 sm:w-12 rounded-full bg-white/10 text-white hover:bg-white/20 shrink-0"
+              >
+                <Settings className="h-4 w-4 sm:h-5 sm:w-5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent className="dark z-[300]">
+              Audio & Video Settings
+            </TooltipContent>
+          </Tooltip>
 
           <div className="w-px h-6 sm:h-8 bg-white/10 mx-1 sm:mx-2 shrink-0" />
 
-          <button
+          <Button
             type="button"
             onClick={() => setShowLeaveConfirm(true)}
-            className="flex h-10 sm:h-12 px-4 sm:px-6 items-center justify-center gap-2 rounded-full bg-red-500 text-white transition hover:bg-red-600 font-medium shrink-0 cursor-pointer"
+            className="h-10 sm:h-12 px-4 sm:px-6 gap-2 rounded-full bg-red-500 text-white hover:bg-red-600 font-medium shrink-0"
           >
             <PhoneOff className="h-4 w-4 sm:h-5 sm:w-5" />
             <span className="text-sm sm:text-base hidden sm:inline">
               Leave Call
             </span>
             <span className="text-sm sm:hidden">Leave</span>
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -1193,16 +1258,26 @@ export function InstantWebRTCSession({
         }`}
       >
         <div className="flex lg:hidden items-center justify-between p-4 border-b border-white/10 bg-[#121a24] shrink-0">
-          <h2 className="text-sm font-semibold text-white">
-            Chat & Participants
-          </h2>
-          <button
+          <div className="flex items-center gap-2">
+            <img
+              src="/white-logo.png"
+              alt="MindCurePath"
+              draggable={false}
+              className="h-5 w-auto object-contain"
+            />
+            <h2 className="text-sm font-semibold text-white">
+              Chat & Participants
+            </h2>
+          </div>
+          <Button
             type="button"
+            size="icon"
+            variant="ghost"
             onClick={() => setShowMobileChat(false)}
-            className="p-2 text-stone-400 hover:text-white rounded-full bg-white/5"
+            className="text-stone-400 hover:text-white rounded-full bg-white/5"
           >
             <X className="w-5 h-5" />
-          </button>
+          </Button>
         </div>
 
         {/* Participants */}
@@ -1218,18 +1293,18 @@ export function InstantWebRTCSession({
           <div className="flex flex-col gap-2.5">
             <div className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
               <div className="flex items-center gap-3 min-w-0">
-                {localParticipantImage ? (
-                  <img
-                    src={localParticipantImage}
-                    alt={localParticipantName}
-                    draggable={false}
-                    className="h-8 w-8 shrink-0 rounded-full object-cover bg-white/10"
-                  />
-                ) : (
-                  <div className="h-8 w-8 shrink-0 rounded-full bg-[#44666C] flex items-center justify-center text-white text-sm font-medium">
+                <Avatar className="h-8 w-8 shrink-0">
+                  {localParticipantImage ? (
+                    <AvatarImage
+                      src={localParticipantImage}
+                      alt={localParticipantName}
+                      draggable={false}
+                    />
+                  ) : null}
+                  <AvatarFallback className="bg-[#44666C] text-white text-sm font-medium">
                     {localParticipantName.charAt(0).toUpperCase()}
-                  </div>
-                )}
+                  </AvatarFallback>
+                </Avatar>
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-white truncate">
                     {localParticipantName}
@@ -1254,18 +1329,18 @@ export function InstantWebRTCSession({
             {remotePeer ? (
               <div className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
                 <div className="flex items-center gap-3 min-w-0">
-                  {remoteImage ? (
-                    <img
-                      src={remoteImage}
-                      alt={remoteName}
-                      draggable={false}
-                      className="h-8 w-8 shrink-0 rounded-full object-cover bg-white/10"
-                    />
-                  ) : (
-                    <div className="h-8 w-8 shrink-0 rounded-full bg-[#2d4a52] flex items-center justify-center text-white text-sm font-medium">
+                  <Avatar className="h-8 w-8 shrink-0">
+                    {remoteImage ? (
+                      <AvatarImage
+                        src={remoteImage}
+                        alt={remoteName}
+                        draggable={false}
+                      />
+                    ) : null}
+                    <AvatarFallback className="bg-[#2d4a52] text-white text-sm font-medium">
                       {remoteName.charAt(0).toUpperCase()}
-                    </div>
-                  )}
+                    </AvatarFallback>
+                  </Avatar>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-stone-200">
                       {remoteName}
@@ -1288,13 +1363,15 @@ export function InstantWebRTCSession({
             ) : (
               <div className="flex items-center justify-between p-3 rounded-xl border border-dashed border-white/10 text-stone-500 text-xs">
                 <span>Waiting for 2nd participant…</span>
-                <button
+                <Button
                   type="button"
+                  variant="link"
+                  size="sm"
                   onClick={copyMeetingLink}
-                  className="text-[#7eb8aa] hover:underline font-medium cursor-pointer"
+                  className="h-auto p-0 text-[#7eb8aa] text-xs font-medium"
                 >
                   {copiedLink ? "Copied" : "Copy link"}
-                </button>
+                </Button>
               </div>
             )}
           </div>
@@ -1302,102 +1379,92 @@ export function InstantWebRTCSession({
 
         {/* Live Chat */}
         <div className="flex flex-1 flex-col overflow-hidden">
-          <div className="flex-1 overflow-y-auto p-4 flex flex-col gap-3 select-text">
-            {messages.length === 0 ? (
-              <div className="m-auto text-center text-sm text-stone-500">
-                No messages yet. Start the conversation!
-              </div>
-            ) : (
-              messages.map((msg, idx) => {
-                const isMe = msg.senderId === participantId;
-                return (
-                  <div
-                    key={idx}
-                    className={`flex flex-col ${isMe ? "items-end" : "items-start"} max-w-full`}
-                  >
-                    <span className="text-[10px] text-stone-500 mb-0.5 px-1">
-                      {msg.senderName}
-                    </span>
+          <ScrollArea className="flex-1 min-h-0">
+            <div className="p-4 flex flex-col gap-3 select-text min-h-full">
+              {messages.length === 0 ? (
+                <div className="m-auto py-12 text-center text-sm text-stone-500">
+                  No messages yet. Start the conversation!
+                </div>
+              ) : (
+                messages.map((msg, idx) => {
+                  const isMe = msg.senderId === participantId;
+                  return (
                     <div
-                      className={`px-3 py-2 rounded-2xl max-w-[90%] text-sm break-words ${
-                        isMe
-                          ? "bg-[#44666C] text-white rounded-br-sm"
-                          : "bg-white/10 text-stone-200 rounded-bl-sm"
-                      }`}
+                      key={idx}
+                      className={`flex flex-col ${isMe ? "items-end" : "items-start"} max-w-full`}
                     >
-                      {msg.text}
+                      <span className="text-[10px] text-stone-500 mb-0.5 px-1">
+                        {msg.senderName}
+                      </span>
+                      <div
+                        className={`px-3 py-2 rounded-2xl max-w-[90%] text-sm break-words ${
+                          isMe
+                            ? "bg-[#44666C] text-white rounded-br-sm"
+                            : "bg-white/10 text-stone-200 rounded-bl-sm"
+                        }`}
+                      >
+                        {msg.text}
+                      </div>
                     </div>
-                  </div>
-                );
-              })
-            )}
-            <div ref={chatEndRef} />
-          </div>
+                  );
+                })
+              )}
+              <div ref={chatEndRef} />
+            </div>
+          </ScrollArea>
 
           <div className="p-3 bg-[#0c1219] border-t border-white/5 shrink-0">
             <form onSubmit={sendMessage} className="flex items-end gap-2">
-              <input
+              <Input
                 type="text"
                 placeholder="Type a message..."
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                className="w-full rounded-full bg-white/5 border border-white/10 px-4 py-2.5 text-sm text-white placeholder-stone-500 focus:outline-none focus:border-white/20 focus:bg-white/10 transition-colors select-text"
+                className="w-full h-10 rounded-full bg-white/5 border-white/10 px-4 text-sm text-white placeholder:text-stone-500 focus-visible:border-white/20 focus-visible:bg-white/10 select-text"
               />
-              <button
+              <Button
                 type="submit"
+                size="icon"
                 disabled={!chatInput.trim()}
-                className="shrink-0 flex h-10 w-10 items-center justify-center rounded-full bg-[#44666C] text-white transition-colors hover:bg-[#365a62] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                className="shrink-0 h-10 w-10 rounded-full bg-[#44666C] text-white hover:bg-[#365a62]"
               >
                 <Send className="w-4 h-4" />
-              </button>
+              </Button>
             </form>
           </div>
         </div>
       </div>
 
       {/* Leave Confirmation Modal */}
-      {showLeaveConfirm && (
-        <div className="fixed inset-0 z-[500] flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
-          <div
-            className="relative w-full max-w-sm rounded-2xl border border-white/10 bg-[#0c1219] p-6 shadow-2xl"
-            role="dialog"
-            aria-modal="true"
-          >
-            <div className="flex flex-col items-center text-center gap-4">
-              <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-500/15 ring-1 ring-red-500/30">
-                <LogOut className="h-6 w-6 text-red-400" />
-              </div>
-              <div>
-                <h3 className="text-lg font-semibold text-white">
-                  Leave Session?
-                </h3>
-                <p className="mt-1.5 text-sm text-stone-400 leading-relaxed">
-                  Are you sure you want to leave this 1:1 video session? You can rejoin using the same link while it remains active.
-                </p>
-              </div>
-              <div className="flex w-full gap-3 mt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowLeaveConfirm(false)}
-                  className="flex-1 rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-medium text-stone-200 transition hover:bg-white/10 cursor-pointer"
-                >
-                  Stay
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowLeaveConfirm(false);
-                    onLeave();
-                  }}
-                  className="flex-1 rounded-xl bg-red-500 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-600 cursor-pointer"
-                >
-                  Leave Call
-                </button>
-              </div>
+      <AlertDialog open={showLeaveConfirm} onOpenChange={setShowLeaveConfirm}>
+        <AlertDialogContent className="dark z-[300] max-w-sm rounded-2xl border-white/10 bg-[#0c1219] p-6 text-white">
+          <AlertDialogHeader className="items-center text-center sm:place-items-center sm:text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-500/15 ring-1 ring-red-500/30 mb-1">
+              <LogOut className="h-6 w-6 text-red-400" />
             </div>
-          </div>
-        </div>
-      )}
+            <AlertDialogTitle className="text-lg font-semibold text-white">
+              Leave Session?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-sm text-stone-400 leading-relaxed">
+              Are you sure you want to leave this 1:1 video session? You can rejoin using the same link while it remains active.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="bg-transparent border-t-0 mx-0 mb-0 p-0 pt-2 sm:flex-row gap-3">
+            <AlertDialogCancel className="flex-1 rounded-xl border-white/10 bg-white/5 text-stone-200 hover:bg-white/10 hover:text-white">
+              Stay
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setShowLeaveConfirm(false);
+                onLeave();
+              }}
+              className="flex-1 rounded-xl bg-red-500 text-white hover:bg-red-600"
+            >
+              Leave Call
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* Settings Modal */}
       {showSettings && (
@@ -1411,28 +1478,39 @@ export function InstantWebRTCSession({
       )}
 
       {/* Meeting Ended Modal */}
-      {isMeetingEnded && (
-        <div className="fixed inset-0 z-[600] flex items-center justify-center bg-black/85 backdrop-blur-md p-4">
-          <div className="relative w-full max-w-sm rounded-2xl border border-white/10 bg-[#0c1219] p-6 shadow-2xl text-center flex flex-col items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-500/15 ring-1 ring-red-500/30">
+      <Dialog open={isMeetingEnded}>
+        <DialogContent
+          showCloseButton={false}
+          className="dark z-[350] max-w-sm rounded-2xl border-white/10 bg-[#0c1219] p-6 text-white text-center"
+        >
+          <DialogHeader className="items-center text-center">
+            <img
+              src="/white-logo.png"
+              alt="MindCurePath"
+              draggable={false}
+              className="h-7 w-auto object-contain mb-1"
+            />
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-500/15 ring-1 ring-red-500/30 mb-1">
               <Clock className="h-7 w-7 text-red-400" />
             </div>
-            <div>
-              <h3 className="text-lg font-semibold text-white">Session Ended</h3>
-              <p className="mt-1.5 text-sm text-stone-400 leading-relaxed">
-                {meetingEndedMessage || "This 1:1 video session has ended."}
-              </p>
-            </div>
-            <button
+            <DialogTitle className="text-lg font-semibold text-white">
+              Session Ended
+            </DialogTitle>
+            <DialogDescription className="text-sm text-stone-400 leading-relaxed">
+              {meetingEndedMessage || "This 1:1 video session has ended."}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="sm:justify-center pt-2">
+            <Button
               type="button"
               onClick={onLeave}
-              className="w-full rounded-xl bg-[#44666C] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#365a62] cursor-pointer"
+              className="w-full h-10 rounded-xl bg-[#44666C] text-sm font-semibold text-white hover:bg-[#365a62]"
             >
               Exit Session
-            </button>
-          </div>
-        </div>
-      )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

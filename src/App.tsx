@@ -48,6 +48,7 @@ import About from "./pages/About";
 // import DigitalTechnologySolutions from "./pages/digital-solutions-deprecated/DigitalTechnologySolutions";
 // import TechnologyContact from "./pages/digital-solutions-deprecated/TechnologyContact";
 import DeleteAccount from "./pages/DeleteAccount";
+import { TooltipProvider } from "@/components/ui/tooltip";
 
 export default function App() {
   const { pathname } = useLocation();
@@ -85,7 +86,8 @@ export default function App() {
   }, [pathname]);
 
   return (
-    <ScreenProvider>
+    <TooltipProvider>
+      <ScreenProvider>
       <ExpertsProvider>
         <AvailabilityProvider>
           <BookingProvider>
@@ -243,5 +245,6 @@ export default function App() {
         </AvailabilityProvider>
       </ExpertsProvider>
     </ScreenProvider>
+    </TooltipProvider>
   );
 }
