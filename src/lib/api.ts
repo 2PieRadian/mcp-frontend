@@ -2531,5 +2531,80 @@ export async function cancelLiveClass(
   return data;
 }
 
+export interface PublicInstantMeetingInfo {
+  active: boolean;
+  reason?: string;
+  message?: string;
+  participantCount?: number;
+  maxParticipants?: number;
+  isFull?: boolean;
+  meeting?: {
+    roomCode: string;
+    title: string;
+    status: "ACTIVE" | "ENDED";
+    durationMinutes: number | null;
+    expiresAt: string | null;
+    endedAt: string | null;
+    createdAt: string;
+  };
+}
+
+export async function getInstantMeetingInfo(
+  roomCode: string,
+  backendUrl = BACKEND_URL,
+): Promise<PublicInstantMeetingInfo> {
+  const res = await fetch(
+    `${backendUrl}/api/v1/instant-meetings/public/${encodeURIComponent(roomCode)}`,
+    { headers: { Accept: "application/json" } },
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok && res.status === 404) {
+    return {
+      active: false,
+      reason: data?.reason || "NOT_FOUND",
+      message: data?.message || "This meeting link is invalid or does not exist.",
+    };
+  }
+  if (!res.ok) {
+    throw new Error(data?.message || "Failed to load meeting details");
+  }
+  return data as PublicInstantMeetingInfo;
+}
+
+export async function getInstantMeetingTurnCredentials(
+  roomCode: string,
+  backendUrl = BACKEND_URL,
+): Promise<{ iceServers: RTCIceServer[]; hasTurn: boolean }> {
+  const fallback = {
+    iceServers: [
+      { urls: "stun:stun.l.google.com:19302" },
+      { urls: "stun:stun1.l.google.com:19302" },
+    ],
+    hasTurn: false,
+  };
+  try {
+    const res = await fetch(
+      `${backendUrl}/api/v1/instant-meetings/public/${encodeURIComponent(roomCode)}/turn-credentials`,
+      { headers: { Accept: "application/json" } },
+    );
+    if (res.ok) {
+      const data = await res.json();
+      if (
+        data?.iceServers &&
+        Array.isArray(data.iceServers) &&
+        data.iceServers.length > 0
+      ) {
+        return {
+          iceServers: data.iceServers,
+          hasTurn: Boolean(data.hasTurn),
+        };
+      }
+    }
+  } catch (err) {
+    console.warn("Failed to fetch instant meeting TURN credentials:", err);
+  }
+  return fallback;
+}
+
 
 

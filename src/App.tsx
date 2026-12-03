@@ -21,6 +21,7 @@ import Dashboard from "./pages/Dashboard";
 import UrgentRequests from "./pages/UrgentRequests";
 import LiveClasses from "./pages/LiveClasses";
 import AppointmentVideoSession from "./pages/AppointmentVideoSession";
+import InstantVideoSession from "./pages/InstantVideoSession";
 import ExpertDetails from "./pages/ExpertDetails";
 import Wellness from "./pages/assessments/Wellness";
 import Finance from "./pages/assessments/Finance";
@@ -218,6 +219,7 @@ export default function App() {
                 path="/appointments/:appointmentId/video"
                 element={<AppointmentVideoSession />}
               />
+              <Route path="/meet/:roomCode" element={<InstantVideoSession />} />
 
               {/* Legal Pages */}
               <Route path="/privacy-policy" element={<PrivacyPolicy />} />
