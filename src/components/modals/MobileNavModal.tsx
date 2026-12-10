@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   ChevronDown,
   ChevronUp,
@@ -288,7 +289,7 @@ export default function MobileNavModal({
     }
   }, [selfAssessmentExpanded]);
 
-  return (
+  const modalContent = (
     <div
       ref={rootRef}
       className={`fixed inset-0 z-70 ${isOpen ? "" : "pointer-events-none"}`}
@@ -649,4 +650,10 @@ export default function MobileNavModal({
       </div>
     </div>
   );
+
+  if (typeof document === "undefined") {
+    return modalContent;
+  }
+
+  return createPortal(modalContent, document.body);
 }
