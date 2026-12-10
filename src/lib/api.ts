@@ -2419,7 +2419,10 @@ export async function initiateMembershipPurchase(payload: {
     body: JSON.stringify(payload),
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data?.message || "Failed to initiate purchase");
+  if (!res.ok) {
+    const detail = data?.error ? `: ${data.error}` : "";
+    throw new Error((data?.message || "Failed to initiate purchase") + detail);
+  }
   return data;
 }
 
@@ -2439,7 +2442,10 @@ export async function verifyMembershipPurchase(payload: {
     body: JSON.stringify(payload),
   });
   const data = await res.json();
-  if (!res.ok) throw new Error(data?.message || "Payment verification failed");
+  if (!res.ok) {
+    const detail = data?.error ? `: ${data.error}` : "";
+    throw new Error((data?.message || "Payment verification failed") + detail);
+  }
   return data;
 }
 
