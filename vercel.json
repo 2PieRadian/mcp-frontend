@@ -1,14 +1,25 @@
 {
   "redirects": [
     {
-      "source": "/:path*",
+      "source": "/",
       "has": [
         {
           "type": "host",
           "value": "www.mindcurepath.com"
         }
       ],
-      "destination": "https://mindcurepath.com/:path*",
+      "destination": "https://mindcurepath.com/",
+      "permanent": true
+    },
+    {
+      "source": "/(.*)",
+      "has": [
+        {
+          "type": "host",
+          "value": "www.mindcurepath.com"
+        }
+      ],
+      "destination": "https://mindcurepath.com/$1",
       "permanent": true
     }
   ],

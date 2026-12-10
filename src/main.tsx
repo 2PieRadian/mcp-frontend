@@ -6,6 +6,15 @@ import "./i18n/config";
 import { AuthProvider } from "./context/AuthContext";
 import { HelmetProvider } from "react-helmet-async";
 
+if (
+  typeof window !== "undefined" &&
+  window.location.hostname === "www.mindcurepath.com"
+) {
+  window.location.replace(
+    `https://mindcurepath.com${window.location.pathname}${window.location.search}${window.location.hash}`,
+  );
+}
+
 // Ensure body is never stuck in scroll-locked state on page load/refresh
 function unlockBodyScroll() {
   const body = document.body;
