@@ -8,7 +8,7 @@ import {
   MonitorUp,
   PhoneOff,
   Send,
-  Settings,
+  SlidersHorizontal,
   Video,
   VideoOff,
   X,
@@ -981,7 +981,7 @@ export function WebRTCSession({
   };
 
   return (
-    <div className="relative flex flex-1 flex-col lg:flex-row overflow-hidden bg-[#070a0f] select-none">
+    <div className="relative flex flex-1 flex-col lg:flex-row overflow-hidden bg-[#14181f] select-none">
       {/* External Meeting Fallback Overlay */}
       {(fallbackToExternalMeeting || externalMeetingLink) && (
         <div className="absolute inset-0 z-50 flex items-center justify-center bg-[#070a0f]/95 p-6 backdrop-blur-md">
@@ -1169,18 +1169,18 @@ export function WebRTCSession({
       )}
 
       {/* Video Area (70%) */}
-      <div className="relative flex flex-col flex-1 lg:w-[70%] h-full shrink-0">
-        {/* Remote Video Container - Full Width */}
+      <div className="relative flex flex-col flex-1 lg:w-[70%] h-full shrink-0 p-2 sm:p-3 lg:p-4">
+        {/* Remote Video Container */}
         <div className="flex-1 flex items-center justify-center relative w-full h-full">
           <div
             ref={remoteContainerRef}
-            className="relative bg-black overflow-hidden w-full h-full"
+            className="relative bg-[#1a1f28] border border-white/[0.08] rounded-2xl sm:rounded-3xl overflow-hidden w-full h-full shadow-[0_20px_50px_rgba(0,0,0,0.45)]"
           >
             {remoteScreenStream ? (
               <video
                 autoPlay
                 playsInline
-                className="w-full h-full object-contain"
+                className="w-full h-full object-contain bg-[#11151c]"
                 ref={(el) => {
                   if (el && el.srcObject !== remoteScreenStream) {
                     el.srcObject = remoteScreenStream;
@@ -1196,12 +1196,25 @@ export function WebRTCSession({
                   className={`w-full h-full object-cover ${!remoteVideoEnabled ? "opacity-0" : "opacity-100"}`}
                 />
                 {!remoteVideoEnabled && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-black">
+                  <div className="absolute inset-0 flex items-center justify-center bg-[#181d26]">
                     <div className="flex flex-col items-center gap-3">
-                      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-white/10">
-                        <VideoOff className="h-8 w-8 text-stone-400" />
-                      </div>
-                      <p className="text-sm font-medium text-stone-300">
+                      <Avatar className="h-20 w-20 ring-1 ring-white/15">
+                        {remoteParticipantImage ? (
+                          <AvatarImage
+                            src={remoteParticipantImage}
+                            alt={remoteParticipantName}
+                            draggable={false}
+                          />
+                        ) : null}
+                        <AvatarFallback className="bg-[#44666C]/35 text-2xl font-semibold text-[#9ad0c2]">
+                          {remoteParticipantName.charAt(0).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <p className="text-sm font-medium text-white">
+                        {remoteParticipantName}
+                      </p>
+                      <p className="text-xs text-slate-400 flex items-center gap-1.5">
+                        <VideoOff className="h-3.5 w-3.5" />
                         Camera off
                       </p>
                     </div>
@@ -1209,38 +1222,45 @@ export function WebRTCSession({
                 )}
               </>
             ) : (
-              <div className="flex w-full h-full items-center justify-center flex-col gap-3 text-stone-500 px-6 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-[#44666C]/15 border border-[#7eb8aa]/20 p-3 flex items-center justify-center">
+              <div className="flex w-full h-full items-center justify-center flex-col gap-3.5 text-slate-400 px-6 text-center bg-[#181d26]">
+                <div className="w-16 h-16 rounded-2xl bg-[#44666C]/20 border border-[#7eb8aa]/20 p-3 flex items-center justify-center">
                   <img
                     src="/white-logo.png"
                     alt="MindCurePath"
                     draggable={false}
-                    className="h-full w-full object-contain opacity-80"
+                    className="h-full w-full object-contain opacity-85"
                   />
                 </div>
-                <p className="text-stone-300 font-medium">
+                <p className="text-slate-200 font-medium text-sm sm:text-base">
                   Waiting for the other person to join...
                 </p>
                 <Button
                   type="button"
                   onClick={handleNotifyPeer}
                   disabled={isNotifying}
-                  className="mt-2 px-6 py-5 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white font-medium gap-2"
+                  className="mt-1 px-6 py-5 rounded-full bg-[#44666C] hover:bg-[#385960] text-white font-medium gap-2 shadow-lg shadow-[#44666C]/25"
                 >
-                  <Bell className="w-5 h-5" />
+                  <Bell className="w-4 h-4" />
                   {isNotifying ? "Notifying..." : "Notify them to join"}
                 </Button>
               </div>
             )}
+
+            {remoteStream && (
+              <span className="pointer-events-none absolute top-3.5 left-4 z-10 text-xs sm:text-sm font-medium text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
+                {remoteParticipantName}
+              </span>
+            )}
+
             {remoteStream && !remoteAudioEnabled && (
-              <div className="absolute top-4 right-4 flex items-center justify-center h-8 w-8 rounded-full bg-red-500/80 backdrop-blur-md">
+              <div className="absolute top-3.5 right-4 z-10 flex items-center justify-center h-8 w-8 rounded-full bg-[#d93025]/90 backdrop-blur-md shadow-md">
                 <MicOff className="h-4 w-4 text-white" />
               </div>
             )}
 
             {/* Local Video PIP */}
             <div
-              className="absolute z-40 w-32 sm:w-48 aspect-video sm:aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/20 bg-black/50 backdrop-blur-md cursor-move touch-none"
+              className="absolute z-40 w-28 sm:w-44 md:w-48 aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-[#181d26]/90 backdrop-blur-md cursor-move touch-none"
               style={{
                 left: `${pipPos.x}px`,
                 top: `${pipPos.y}px`,
@@ -1259,176 +1279,193 @@ export function WebRTCSession({
                 style={{ transform: isScreenSharing ? "none" : "scaleX(-1)" }}
               />
               {!isVideoEnabled && (
-                <div className="absolute inset-0 flex items-center justify-center bg-black/80">
-                  <VideoOff className="w-6 h-6 sm:w-8 sm:h-8 text-stone-400" />
+                <div className="absolute inset-0 flex items-center justify-center bg-[#181d26]/95">
+                  <VideoOff className="w-5 h-5 sm:w-7 sm:h-7 text-slate-400" />
                 </div>
               )}
+              <span className="pointer-events-none absolute bottom-1.5 left-2.5 text-[10px] sm:text-[11px] font-medium text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                You
+              </span>
             </div>
-          </div>
-        </div>
 
-        {/* Remote Camera PIP (only shown if remote is screen sharing) */}
-        {remoteScreenStream && remoteStream && (
-          <div className="absolute z-30 w-32 sm:w-48 aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/20 bg-black/50 top-4 left-4">
-            <video
-              autoPlay
-              playsInline
-              className={`w-full h-full object-cover ${!remoteVideoEnabled ? "opacity-0" : "opacity-100"}`}
-              ref={(el) => {
-                if (el && el.srcObject !== remoteStream) {
-                  el.srcObject = remoteStream;
-                }
-              }}
-            />
-            {!remoteVideoEnabled && (
-              <div className="absolute inset-0 flex items-center justify-center bg-black/80">
-                <VideoOff className="w-5 h-5 sm:w-6 sm:h-6 text-stone-400" />
+            {/* Remote Camera PIP (only shown if remote is screen sharing) */}
+            {remoteScreenStream && remoteStream && (
+              <div className="absolute z-30 w-28 sm:w-44 aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-[#181d26]/90 top-4 left-4">
+                <video
+                  autoPlay
+                  playsInline
+                  className={`w-full h-full object-cover ${!remoteVideoEnabled ? "opacity-0" : "opacity-100"}`}
+                  ref={(el) => {
+                    if (el && el.srcObject !== remoteStream) {
+                      el.srcObject = remoteStream;
+                    }
+                  }}
+                />
+                {!remoteVideoEnabled && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-[#181d26]/95">
+                    <VideoOff className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400" />
+                  </div>
+                )}
               </div>
             )}
+
+            {/* Floating Glass Pill Controls Bar */}
+            <div className="absolute bottom-3.5 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 sm:gap-2 rounded-full bg-[#141820]/60 p-1.5 sm:p-2 shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-2xl border border-white/15 max-w-[calc(100%-1.5rem)] justify-center overflow-x-auto whitespace-nowrap">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    onClick={toggleAudio}
+                    aria-label={isAudioEnabled ? "Mute Microphone" : "Unmute Microphone"}
+                    className={`h-10 w-10 sm:h-11 sm:w-11 rounded-full shrink-0 transition-all duration-150 ${
+                      isAudioEnabled
+                        ? "bg-white/15 text-white hover:bg-white/25 hover:text-white"
+                        : "bg-[#d93025] text-white hover:bg-[#c5221f] hover:text-white"
+                    }`}
+                  >
+                    {isAudioEnabled ? (
+                      <Mic className="h-4 w-4 sm:h-5 sm:w-5" />
+                    ) : (
+                      <MicOff className="h-4 w-4 sm:h-5 sm:w-5" />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent className="dark z-[300]">
+                  {isAudioEnabled ? "Mute Microphone" : "Unmute Microphone"}
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    onClick={toggleVideo}
+                    aria-label={isVideoEnabled ? "Turn Camera Off" : "Turn Camera On"}
+                    className={`h-10 w-10 sm:h-11 sm:w-11 rounded-full shrink-0 transition-all duration-150 ${
+                      isVideoEnabled
+                        ? "bg-white/15 text-white hover:bg-white/25 hover:text-white"
+                        : "bg-[#d93025] text-white hover:bg-[#c5221f] hover:text-white"
+                    }`}
+                  >
+                    {isVideoEnabled ? (
+                      <Video className="h-4 w-4 sm:h-5 sm:w-5" />
+                    ) : (
+                      <VideoOff className="h-4 w-4 sm:h-5 sm:w-5" />
+                    )}
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent className="dark z-[300]">
+                  {isVideoEnabled ? "Turn Camera Off" : "Turn Camera On"}
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    onClick={toggleScreenShare}
+                    aria-label={isScreenSharing ? "Stop Screen Share" : "Share Screen"}
+                    className={`h-10 w-10 sm:h-11 sm:w-11 rounded-full shrink-0 transition-all duration-150 ${
+                      isScreenSharing
+                        ? "bg-sky-500 text-white hover:bg-sky-600 hover:text-white"
+                        : "bg-white/15 text-white hover:bg-white/25 hover:text-white"
+                    }`}
+                  >
+                    <MonitorUp className="h-4 w-4 sm:h-5 sm:w-5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent className="dark z-[300]">
+                  {isScreenSharing ? "Stop Screen Share" : "Share Screen"}
+                </TooltipContent>
+              </Tooltip>
+
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                onClick={() => setShowMobileChat(true)}
+                aria-label="Open Chat & Participants"
+                className="lg:hidden h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-white/15 text-white hover:bg-white/25 hover:text-white shrink-0 relative transition-all duration-150"
+              >
+                <MessageSquare className="h-4 w-4 sm:h-5 sm:w-5" />
+                {unreadCount > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 flex items-center justify-center w-4 h-4 bg-[#d93025] border-2 border-[#181c24] rounded-full text-[9px] font-bold text-white leading-none">
+                    {unreadCount > 9 ? "9+" : unreadCount}
+                  </span>
+                )}
+              </Button>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => setShowSettings(true)}
+                    aria-label="Device Settings"
+                    className="h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-white/15 text-white hover:bg-white/25 hover:text-white shrink-0 transition-all duration-150"
+                  >
+                    <SlidersHorizontal className="h-4 w-4 sm:h-5 sm:w-5" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent className="dark z-[300]">
+                  Device Settings
+                </TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    onClick={handleNotifyPeer}
+                    disabled={isNotifying}
+                    aria-label="Notify Peer"
+                    className={`h-10 w-10 sm:h-11 sm:w-11 rounded-full shrink-0 transition-all duration-150 ${
+                      isNotifying
+                        ? "bg-white/10 text-slate-400"
+                        : "bg-white/15 text-white hover:bg-amber-500/25 hover:text-amber-300"
+                    }`}
+                  >
+                    <Bell
+                      className={`h-4 w-4 sm:h-5 sm:w-5 ${isNotifying ? "opacity-50" : ""}`}
+                    />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent className="dark z-[300]">
+                  Notify Peer
+                </TooltipContent>
+              </Tooltip>
+
+              <Button
+                type="button"
+                onClick={() => setShowLeaveConfirm(true)}
+                aria-label="Leave Call"
+                className="h-10 sm:h-11 px-3.5 sm:px-5 gap-1.5 rounded-full bg-[#d93025] text-white hover:bg-[#c5221f] font-medium shrink-0 shadow-sm transition-all duration-150"
+              >
+                <PhoneOff className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
+                <span className="text-xs sm:text-sm hidden sm:inline">
+                  Leave
+                </span>
+              </Button>
+            </div>
           </div>
-        )}
-
-        {/* Controls Bar */}
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 z-30 flex items-center gap-2 sm:gap-4 rounded-3xl bg-[#121a24]/90 px-3 sm:px-6 py-2 sm:py-3 shadow-2xl backdrop-blur-xl border border-white/10 w-[95%] max-w-max justify-center overflow-x-auto whitespace-nowrap">
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                size="icon"
-                onClick={toggleAudio}
-                className={`h-10 w-10 sm:h-12 sm:w-12 rounded-full shrink-0 ${isAudioEnabled
-                  ? "bg-white/10 text-white hover:bg-white/20"
-                  : "bg-red-500 text-white hover:bg-red-600"
-                  }`}
-              >
-                {isAudioEnabled ? (
-                  <Mic className="h-4 w-4 sm:h-5 sm:w-5" />
-                ) : (
-                  <MicOff className="h-4 w-4 sm:h-5 sm:w-5" />
-                )}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent className="dark z-[300]">
-              {isAudioEnabled ? "Mute Microphone" : "Unmute Microphone"}
-            </TooltipContent>
-          </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                size="icon"
-                onClick={toggleVideo}
-                className={`h-10 w-10 sm:h-12 sm:w-12 rounded-full shrink-0 ${isVideoEnabled
-                  ? "bg-white/10 text-white hover:bg-white/20"
-                  : "bg-red-500 text-white hover:bg-red-600"
-                  }`}
-              >
-                {isVideoEnabled ? (
-                  <Video className="h-4 w-4 sm:h-5 sm:w-5" />
-                ) : (
-                  <VideoOff className="h-4 w-4 sm:h-5 sm:w-5" />
-                )}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent className="dark z-[300]">
-              {isVideoEnabled ? "Turn Camera Off" : "Turn Camera On"}
-            </TooltipContent>
-          </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                size="icon"
-                onClick={toggleScreenShare}
-                className={`h-10 w-10 sm:h-12 sm:w-12 rounded-full shrink-0 ${isScreenSharing
-                  ? "bg-blue-500 text-white hover:bg-blue-600"
-                  : "bg-white/10 text-white hover:bg-white/20"
-                  }`}
-              >
-                <MonitorUp className="h-4 w-4 sm:h-5 sm:w-5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent className="dark z-[300]">
-              {isScreenSharing ? "Stop Screen Share" : "Share Screen"}
-            </TooltipContent>
-          </Tooltip>
-
-          <Button
-            type="button"
-            size="icon"
-            onClick={() => setShowMobileChat(true)}
-            className="lg:hidden h-10 w-10 sm:h-12 sm:w-12 rounded-full bg-white/10 text-white hover:bg-white/20 shrink-0 relative"
-          >
-            <MessageSquare className="h-4 w-4 sm:h-5 sm:w-5" />
-            {unreadCount > 0 && (
-              <span className="absolute top-0 right-0 flex items-center justify-center w-3.5 h-3.5 bg-red-500 border-2 border-[#121a24] rounded-full text-[8px] font-bold text-white leading-none">
-                {unreadCount > 9 ? "9+" : unreadCount}
-              </span>
-            )}
-          </Button>
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                size="icon"
-                onClick={() => setShowSettings(true)}
-                className="h-10 w-10 sm:h-12 sm:w-12 rounded-full bg-white/10 text-white hover:bg-white/20 shrink-0"
-              >
-                <Settings className="h-4 w-4 sm:h-5 sm:w-5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent className="dark z-[300]">
-              Device Settings
-            </TooltipContent>
-          </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                size="icon"
-                onClick={handleNotifyPeer}
-                disabled={isNotifying}
-                className={`h-10 w-10 sm:h-12 sm:w-12 rounded-full shrink-0 ${isNotifying
-                  ? "bg-white/5 text-stone-500"
-                  : "bg-white/10 text-white hover:bg-amber-500/20 hover:text-amber-400"
-                  }`}
-              >
-                <Bell
-                  className={`h-4 w-4 sm:h-5 sm:w-5 ${isNotifying ? "opacity-50" : ""}`}
-                />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent className="dark z-[300]">
-              Notify Peer
-            </TooltipContent>
-          </Tooltip>
-
-          <div className="w-px h-6 sm:h-8 bg-white/10 mx-1 sm:mx-2 shrink-0" />
-
-          <Button
-            type="button"
-            onClick={() => setShowLeaveConfirm(true)}
-            className="h-10 sm:h-12 px-4 sm:px-6 gap-2 rounded-full bg-red-500 text-white hover:bg-red-600 font-medium shrink-0"
-          >
-            <PhoneOff className="h-4 w-4 sm:h-5 sm:w-5" />
-            <span className="text-sm sm:text-base hidden sm:inline">
-              Leave Call
-            </span>
-            <span className="text-sm sm:hidden">Leave</span>
-          </Button>
         </div>
       </div>
 
       {/* Side Panel (Participants & Chat) - 30% */}
       <div
-        className={`absolute inset-0 z-50 lg:static flex flex-col w-full lg:w-[30%] bg-[#0c1219] lg:border-l border-white/10 transition-transform duration-300 lg:translate-y-0 ${showMobileChat ? "translate-y-0" : "translate-y-full"}`}
+        className={`absolute inset-0 z-50 lg:static flex flex-col w-full lg:w-[30%] bg-[#181c24] lg:border-l border-white/[0.08] transition-transform duration-300 lg:translate-y-0 ${showMobileChat ? "translate-y-0" : "translate-y-full"}`}
       >
         {/* Mobile Header with Close Button */}
-        <div className="flex lg:hidden items-center justify-between p-4 border-b border-white/10 bg-[#121a24] shrink-0">
+        <div className="flex lg:hidden items-center justify-between p-4 border-b border-white/[0.08] bg-[#1b2029] shrink-0">
           <div className="flex items-center gap-2">
             <img
               src="/white-logo.png"
@@ -1445,19 +1482,19 @@ export function WebRTCSession({
             size="icon"
             variant="ghost"
             onClick={() => setShowMobileChat(false)}
-            className="text-stone-400 hover:text-white rounded-full bg-white/5"
+            className="text-slate-400 hover:text-white rounded-full bg-white/[0.06]"
           >
             <X className="w-5 h-5" />
           </Button>
         </div>
 
         {/* Participants Tab */}
-        <div className="flex flex-col border-b border-white/10 p-4 shrink-0 bg-[#0c1219]">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-stone-400 mb-3">
+        <div className="flex flex-col border-b border-white/[0.08] p-4 shrink-0 bg-[#181c24]">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">
             Participants (2)
           </h2>
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
+          <div className="flex flex-col gap-2.5">
+            <div className="flex items-center justify-between p-3 rounded-2xl bg-white/[0.04] border border-white/[0.06]">
               <div className="flex items-center gap-3 min-w-0">
                 <Avatar className="h-8 w-8 shrink-0">
                   {localParticipantImage ? (
@@ -1474,25 +1511,25 @@ export function WebRTCSession({
                 <div className="min-w-0">
                   <p className="text-sm font-medium text-white truncate">
                     {localParticipantName}{" "}
-                    <span className="text-stone-400 text-xs ml-1">(You)</span>
+                    <span className="text-slate-400 text-xs ml-1">(You)</span>
                   </p>
                 </div>
               </div>
               <div className="flex items-center gap-2">
                 {isAudioEnabled ? (
-                  <Mic className="w-4 h-4 text-emerald-400" />
+                  <Mic className="w-4 h-4 text-[#7eb8aa]" />
                 ) : (
                   <MicOff className="w-4 h-4 text-red-400" />
                 )}
                 {!isVideoEnabled ? (
                   <VideoOff className="w-4 h-4 text-red-400" />
                 ) : (
-                  <Video className="w-4 h-4 text-emerald-400" />
+                  <Video className="w-4 h-4 text-[#7eb8aa]" />
                 )}
               </div>
             </div>
 
-            <div className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/5">
+            <div className="flex items-center justify-between p-3 rounded-2xl bg-white/[0.04] border border-white/[0.06]">
               <div className="flex items-center gap-3 min-w-0">
                 <Avatar className="h-8 w-8 shrink-0">
                   {remoteParticipantImage ? (
@@ -1512,16 +1549,16 @@ export function WebRTCSession({
                   </span>
                 </div>
               </div>
-              <div className="flex items-center gap-1.5 shrink-0">
+              <div className="flex items-center gap-2 shrink-0">
                 {remoteAudioEnabled ? (
-                  <Mic className="w-4 h-4 text-emerald-400" />
+                  <Mic className="w-4 h-4 text-[#7eb8aa]" />
                 ) : (
-                  <MicOff className="w-4 h-4 text-red-500" />
+                  <MicOff className="w-4 h-4 text-red-400" />
                 )}
                 {remoteVideoEnabled ? (
-                  <Video className="w-4 h-4 text-emerald-400" />
+                  <Video className="w-4 h-4 text-[#7eb8aa]" />
                 ) : (
-                  <VideoOff className="w-4 h-4 text-red-500" />
+                  <VideoOff className="w-4 h-4 text-red-400" />
                 )}
               </div>
             </div>
@@ -1533,7 +1570,7 @@ export function WebRTCSession({
           <ScrollArea className="flex-1 min-h-0">
             <div className="p-4 flex flex-col gap-3 select-text min-h-full">
               {messages.length === 0 ? (
-                <div className="m-auto py-12 text-center text-sm text-stone-500">
+                <div className="m-auto py-12 text-center text-sm text-slate-500">
                   No messages yet. Start the conversation!
                 </div>
               ) : (
@@ -1544,11 +1581,11 @@ export function WebRTCSession({
                       key={idx}
                       className={`flex flex-col ${isMe ? "items-end" : "items-start"} max-w-full`}
                     >
-                      <span className="text-[10px] text-stone-500 mb-0.5 px-1">
+                      <span className="text-[10px] text-slate-500 mb-0.5 px-1">
                         {msg.senderName}
                       </span>
                       <div
-                        className={`px-3 py-2 rounded-2xl max-w-[90%] text-sm break-words ${isMe ? "bg-[#44666C] text-white rounded-br-sm" : "bg-white/10 text-stone-200 rounded-bl-sm"}`}
+                        className={`px-3.5 py-2 rounded-2xl max-w-[90%] text-sm break-words ${isMe ? "bg-[#44666C] text-white rounded-br-sm" : "bg-white/[0.08] text-stone-200 rounded-bl-sm"}`}
                       >
                         {msg.text}
                       </div>
@@ -1560,23 +1597,23 @@ export function WebRTCSession({
             </div>
           </ScrollArea>
 
-          <div className="p-3 bg-[#0c1219] border-t border-white/5 shrink-0">
+          <div className="p-3 bg-[#181c24] border-t border-white/[0.06] shrink-0">
             <form
               onSubmit={sendMessage}
               className="flex items-end gap-2 relative"
             >
               <Input
                 type="text"
-                placeholder="Type a message..."
+                placeholder="Message..."
                 value={chatInput}
                 onChange={(e) => setChatInput(e.target.value)}
-                className="w-full h-10 rounded-full bg-white/5 border-white/10 px-4 text-sm text-white placeholder:text-stone-500 focus-visible:border-white/20 focus-visible:bg-white/10 select-text"
+                className="w-full h-10 rounded-full bg-white/[0.05] border-white/10 px-4 text-sm text-white placeholder:text-slate-500 focus-visible:border-white/20 focus-visible:bg-white/[0.08] select-text"
               />
               <Button
                 type="submit"
                 size="icon"
                 disabled={!chatInput.trim()}
-                className="shrink-0 h-10 w-10 rounded-full bg-[#44666C] text-white hover:bg-[#365a62]"
+                className="shrink-0 h-10 w-10 rounded-full bg-[#44666C] text-white hover:bg-[#385960]"
               >
                 <Send className="w-4 h-4" />
               </Button>

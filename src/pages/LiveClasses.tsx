@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
+  ArrowLeft,
+  ArrowRight,
   Calendar,
   CheckCircle2,
   Clock,
@@ -41,6 +43,41 @@ function formatDateTime(iso: string) {
   });
 }
 
+function getClassStatusBadge(status: string) {
+  switch (status) {
+    case "SCHEDULED":
+      return {
+        label: "Scheduled",
+        className: "bg-amber-50 text-amber-800 border border-amber-200",
+      };
+    case "IN_PROGRESS":
+      return {
+        label: "In Progress",
+        className: "bg-blue-50 text-blue-800 border border-blue-200",
+      };
+    case "COMPLETED":
+      return {
+        label: "Completed",
+        className: "bg-emerald-50 text-emerald-800 border border-emerald-200",
+      };
+    case "NO_SHOW":
+      return {
+        label: "No Show",
+        className: "bg-orange-50 text-orange-800 border border-orange-200",
+      };
+    case "CANCELLED":
+      return {
+        label: "Cancelled",
+        className: "bg-gray-100 text-gray-600 border border-gray-200",
+      };
+    default:
+      return {
+        label: status,
+        className: "bg-gray-100 text-gray-600 border border-gray-200",
+      };
+  }
+}
+
 export default function LiveClasses() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -48,6 +85,12 @@ export default function LiveClasses() {
   const [tab, setTab] = useState<"browse" | "my">(user ? "my" : "browse");
   const [plans, setPlans] = useState<PublicMembershipPlan[]>([]);
   const [myMemberships, setMyMemberships] = useState<StudentMembershipItem[]>([]);
+  const [selectedMembershipId, setSelectedMembershipId] = useState<number | null>(
+    null,
+  );
+  const [classFilter, setClassFilter] = useState<
+    "upcoming" | "all" | "completed"
+  >("upcoming");
   const [selectedSubject, setSelectedSubject] = useState<string>("ALL");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -99,6 +142,11 @@ export default function LiveClasses() {
     if (selectedSubject === "ALL") return plans;
     return plans.filter((p) => String(p.specializationId) === selectedSubject);
   }, [plans, selectedSubject]);
+
+  const selectedMembership = useMemo(
+    () => myMemberships.find((m) => m.id === selectedMembershipId) ?? null,
+    [myMemberships, selectedMembershipId],
+  );
 
   const handleOpenEnroll = (plan: PublicMembershipPlan) => {
     if (!user) {
@@ -194,7 +242,10 @@ export default function LiveClasses() {
           <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto bg-gray-100 p-1 rounded-xl shrink-0">
             <button
               type="button"
-              onClick={() => setTab("browse")}
+              onClick={() => {
+                setTab("browse");
+                setSelectedMembershipId(null);
+              }}
               className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-center transition-all cursor-pointer ${
                 tab === "browse"
                   ? "bg-white text-[#304048] shadow-sm"
@@ -206,7 +257,10 @@ export default function LiveClasses() {
             {user && (
               <button
                 type="button"
-                onClick={() => setTab("my")}
+                onClick={() => {
+                  setTab("my");
+                  setSelectedMembershipId(null);
+                }}
                 className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-center transition-all cursor-pointer ${
                   tab === "my"
                     ? "bg-white text-[#304048] shadow-sm"
@@ -367,12 +421,192 @@ export default function LiveClasses() {
               Browse Membership Plans
             </button>
           </div>
+        ) : selectedMembership ? (
+          (() => {
+            const allAppointments = [...(selectedMembership.appointments || [])].sort(
+              (a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime(),
+            );
+            const upcomingAppointments = [...(selectedMembership.appointments || [])]
+              .filter(
+                (a) => a.status === "SCHEDULED" || a.status === "IN_PROGRESS",
+              )
+              .sort(
+                (a, b) => new Date(a.startAt).getTime() - new Date(b.startAt).getTime(),
+              );
+            const completedAppointments = allAppointments.filter(
+              (a) => a.status === "COMPLETED",
+            );
+
+            const visibleAppointments =
+              classFilter === "upcoming"
+                ? upcomingAppointments
+                : classFilter === "completed"
+                  ? completedAppointments
+                  : allAppointments;
+
+            return (
+              <div className="space-y-5">
+                <button
+                  type="button"
+                  onClick={() => setSelectedMembershipId(null)}
+                  className="inline-flex items-center gap-2 text-sm font-semibold text-[#44666C] hover:text-[#365a62] cursor-pointer"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  Back to My Memberships
+                </button>
+
+                <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 sm:p-6 space-y-4">
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+                    <div className="space-y-1.5 min-w-0">
+                      <div className="flex items-center justify-between sm:justify-start gap-2">
+                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 truncate">
+                          {selectedMembership.specialization?.name}
+                        </span>
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 ${
+                            selectedMembership.status === "ACTIVE"
+                              ? "bg-emerald-50 text-emerald-700"
+                              : "bg-gray-100 text-gray-600"
+                          }`}
+                        >
+                          {selectedMembership.status}
+                        </span>
+                      </div>
+
+                      <h2 className="text-lg sm:text-xl font-bold text-[#304048] leading-snug">
+                        {selectedMembership.plan?.title} — Classes
+                      </h2>
+
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-gray-600">
+                        <span className="inline-flex items-center gap-1.5">
+                          <Calendar className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                          {formatShortDate(selectedMembership.startDate)} –{" "}
+                          {formatShortDate(selectedMembership.endDate)}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <Clock className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                          {selectedMembership.classesPerWeek}{" "}
+                          {selectedMembership.classesPerWeek === 1 ? "class" : "classes"}
+                          /week • {selectedMembership.classDurationMinutes} mins / class
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="text-xs sm:text-sm font-medium text-gray-700 flex items-center gap-2 bg-gray-50 border border-gray-100 px-3.5 py-2.5 rounded-xl shrink-0">
+                      <UserCheck className="w-4 h-4 text-[#44666C] shrink-0" />
+                      <span className="truncate">
+                        {selectedMembership.expert?.user?.name
+                          ? `Teacher: ${selectedMembership.expert.user.name}`
+                          : "Teacher will be assigned shortly"}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Class Filter Tabs */}
+                  <div className="grid grid-cols-3 sm:inline-flex w-full sm:w-auto bg-gray-100 p-1 rounded-xl">
+                    <button
+                      type="button"
+                      onClick={() => setClassFilter("upcoming")}
+                      className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-center transition-all cursor-pointer ${
+                        classFilter === "upcoming"
+                          ? "bg-white text-[#304048] shadow-sm"
+                          : "text-gray-600 hover:text-gray-900"
+                      }`}
+                    >
+                      Upcoming ({upcomingAppointments.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setClassFilter("all")}
+                      className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-center transition-all cursor-pointer ${
+                        classFilter === "all"
+                          ? "bg-white text-[#304048] shadow-sm"
+                          : "text-gray-600 hover:text-gray-900"
+                      }`}
+                    >
+                      All ({allAppointments.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setClassFilter("completed")}
+                      className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-center transition-all cursor-pointer ${
+                        classFilter === "completed"
+                          ? "bg-white text-[#304048] shadow-sm"
+                          : "text-gray-600 hover:text-gray-900"
+                      }`}
+                    >
+                      Completed ({completedAppointments.length})
+                    </button>
+                  </div>
+
+                  {/* Classes List */}
+                  {visibleAppointments.length === 0 ? (
+                    <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50/60 px-4 py-8 text-center text-xs sm:text-sm text-gray-500">
+                      {classFilter === "upcoming"
+                        ? "No upcoming classes scheduled yet. You'll get an email & push notification as soon as your teacher schedules one."
+                        : classFilter === "completed"
+                          ? "No completed classes yet."
+                          : "No classes scheduled for this membership yet."}
+                    </div>
+                  ) : (
+                    <div className="divide-y divide-gray-100 border border-gray-100 rounded-xl overflow-hidden">
+                      {visibleAppointments.map((apt) => {
+                        const badge = getClassStatusBadge(apt.status);
+                        const canJoin =
+                          apt.status === "SCHEDULED" ||
+                          apt.status === "IN_PROGRESS";
+
+                        return (
+                          <div
+                            key={apt.id}
+                            className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                          >
+                            <div className="min-w-0 space-y-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="text-sm font-semibold text-gray-900">
+                                  {formatDateTime(apt.startAt)}
+                                </span>
+                                <span
+                                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${badge.className}`}
+                                >
+                                  {badge.label}
+                                </span>
+                              </div>
+                              {apt.userConcern && (
+                                <div className="text-xs text-gray-500 break-words">
+                                  Topic: {apt.userConcern}
+                                </div>
+                              )}
+                            </div>
+
+                            {canJoin && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  navigate(`/appointments/${apt.id}/video`)
+                                }
+                                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 rounded-xl bg-[#44666C] hover:bg-[#365a62] text-white text-xs font-semibold cursor-pointer shrink-0"
+                              >
+                                <Video className="w-4 h-4" />
+                                Join 1:1 Class
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })()
         ) : (
           <div className="space-y-4 sm:space-y-6">
             {myMemberships.map((m) => {
-              const upcoming = (m.appointments || []).filter(
+              const allAppointments = m.appointments || [];
+              const upcomingCount = allAppointments.filter(
                 (a) => a.status === "SCHEDULED" || a.status === "IN_PROGRESS",
-              );
+              ).length;
               const pct = Math.min(
                 100,
                 Math.round(
@@ -415,6 +649,8 @@ export default function LiveClasses() {
                         </span>
                         <span className="inline-flex items-center gap-1.5">
                           <Clock className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                          {m.classesPerWeek}{" "}
+                          {m.classesPerWeek === 1 ? "class" : "classes"}/week •{" "}
                           {m.classDurationMinutes} mins / class
                         </span>
                       </div>
@@ -452,46 +688,33 @@ export default function LiveClasses() {
                     </div>
                   </div>
 
-                  {/* Upcoming live classes */}
-                  <div className="space-y-2">
-                    <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-500">
-                      Scheduled 1:1 Live Classes
-                    </h4>
-                    {upcoming.length === 0 ? (
-                      <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50/60 px-3.5 py-3 text-xs sm:text-sm text-gray-500">
-                        No upcoming class scheduled yet. You&apos;ll get an email &amp; push notification as soon as your teacher schedules one.
-                      </div>
-                    ) : (
-                      <div className="divide-y divide-gray-100 border border-gray-100 rounded-xl overflow-hidden">
-                        {upcoming.map((apt) => (
-                          <div
-                            key={apt.id}
-                            className="p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
-                          >
-                            <div className="min-w-0">
-                              <div className="text-sm font-semibold text-gray-900">
-                                {formatDateTime(apt.startAt)}
-                              </div>
-                              {apt.userConcern && (
-                                <div className="text-xs text-gray-500 mt-0.5 break-words">
-                                  Topic: {apt.userConcern}
-                                </div>
-                              )}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                navigate(`/appointments/${apt.id}/video`)
-                              }
-                              className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 rounded-xl bg-[#44666C] hover:bg-[#365a62] text-white text-xs font-semibold cursor-pointer shrink-0"
-                            >
-                              <Video className="w-4 h-4" />
-                              Join 1:1 Class
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pt-1">
+                    <div className="text-xs sm:text-sm text-gray-600">
+                      {upcomingCount > 0 ? (
+                        <span>
+                          <strong>{upcomingCount}</strong> upcoming{" "}
+                          {upcomingCount === 1 ? "class" : "classes"} •{" "}
+                          {allAppointments.length} total
+                        </span>
+                      ) : (
+                        <span>
+                          No upcoming classes scheduled yet • {allAppointments.length}{" "}
+                          total
+                        </span>
+                      )}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedMembershipId(m.id);
+                        setClassFilter("upcoming");
+                      }}
+                      className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 rounded-xl bg-[#44666C] hover:bg-[#365a62] text-white text-xs sm:text-sm font-semibold cursor-pointer shrink-0 transition-colors"
+                    >
+                      <Video className="w-4 h-4" />
+                      <span>View Classes</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               );

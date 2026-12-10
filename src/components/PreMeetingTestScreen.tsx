@@ -2,15 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
-  Camera,
-  CameraOff,
-  CheckCircle2,
   Clock,
   Lock,
   Mic,
   MicOff,
-  Settings,
+  SlidersHorizontal,
   Video,
+  VideoOff,
   Volume2,
 } from "lucide-react";
 import { formatMeetingSchedule } from "../lib/appointmentStartsIn";
@@ -270,40 +268,40 @@ export function PreMeetingTestScreen({
   const scheduleText = formatMeetingSchedule(startAt, endAt);
 
   return (
-    <div className="flex flex-1 flex-col overflow-y-auto px-4 py-6 sm:px-8 sm:py-8 text-white max-w-5xl mx-auto w-full select-none">
+    <div className="flex flex-1 flex-col overflow-y-auto px-3.5 py-4 sm:px-6 sm:py-6 lg:px-8 text-white max-w-6xl mx-auto w-full select-none">
       {/* Top Bar / Back button & Meeting Title */}
-      <div className="flex items-center justify-between gap-4 mb-6">
+      <div className="flex items-center justify-between gap-3 mb-4 sm:mb-5">
         <Button
           type="button"
           variant="outline"
           onClick={onLeave}
-          className="border-white/10 bg-white/5 text-stone-200 hover:bg-white/10 hover:text-white rounded-xl"
+          className="h-9 rounded-full border-white/10 bg-white/[0.06] px-3.5 text-xs sm:text-sm text-stone-200 hover:bg-white/12 hover:text-white"
         >
           <ArrowLeft className="w-4 h-4 shrink-0" />
           <span>Back</span>
         </Button>
 
-        <div className="text-right">
-          <p className="text-xs text-stone-400 font-medium">
+        <div className="text-right min-w-0">
+          <p className="text-[11px] text-slate-400 font-medium">
             Appointment #{appointmentId}
           </p>
-          <p className="text-sm font-semibold text-stone-200 truncate max-w-xs sm:max-w-md">
+          <p className="text-sm font-semibold text-white truncate max-w-[180px] sm:max-w-md">
             {counterpartyName}
           </p>
         </div>
       </div>
 
-      {/* Prominent Meeting Time Schedule Banner */}
-      <Card className="mb-6 rounded-2xl border-[#44666C]/40 bg-linear-to-r from-[#0c161d] via-[#102026] to-[#0c161d] text-white shadow-xl py-0">
-        <CardContent className="p-5 sm:p-6">
-          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Badge className="bg-[#44666C]/35 border-[#7eb8aa]/30 text-[#a8d4c4] hover:bg-[#44666C]/40 rounded-lg px-2.5 py-1 gap-1.5">
+      {/* Meeting Time Schedule Banner */}
+      <Card className="mb-4 sm:mb-6 rounded-2xl sm:rounded-3xl border-white/[0.08] bg-[#1b2029]/90 backdrop-blur-xl text-white shadow-xl py-0">
+        <CardContent className="p-4 sm:p-5">
+          <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3.5 sm:gap-4">
+            <div className="space-y-1.5 sm:space-y-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <Badge className="bg-[#44666C]/30 border-[#7eb8aa]/25 text-[#a8d4c4] hover:bg-[#44666C]/40 rounded-full px-3 py-1 gap-1.5 text-[11px]">
                   <Clock className="w-3.5 h-3.5" />
                   <span>Scheduled 1:1 Video Session</span>
                 </Badge>
-                <div className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-black/30 px-2.5 py-1 text-xs font-medium text-stone-200">
+                <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-stone-200">
                   <img
                     src="/white-logo.png"
                     alt="MindCurePath"
@@ -315,10 +313,10 @@ export function PreMeetingTestScreen({
                   </span>
                 </div>
               </div>
-              <h2 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+              <h2 className="text-lg sm:text-2xl font-bold text-white tracking-tight">
                 {scheduleText}
               </h2>
-              <p className="text-sm text-stone-300 leading-relaxed max-w-2xl">
+              <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-2xl">
                 {isBeforeAllowedJoin
                   ? "You cannot enter the call before 5 minutes of the start time. Use this screen to test your audio and video so everything is ready."
                   : isMeetingEnded
@@ -328,16 +326,18 @@ export function PreMeetingTestScreen({
             </div>
 
             {isBeforeAllowedJoin && (
-              <div className="shrink-0 flex flex-col items-start md:items-end bg-black/40 border border-white/10 rounded-xl px-4 py-3">
-                <span className="text-[11px] font-medium text-stone-400 uppercase tracking-wider">
+              <div className="shrink-0 flex flex-row md:flex-col items-center md:items-end justify-between gap-2 bg-[#12161d]/90 border border-white/[0.08] rounded-2xl px-4 py-2.5 sm:py-3">
+                <span className="text-[11px] font-medium text-slate-400 uppercase tracking-wider">
                   Call opens in
                 </span>
-                <span className="text-xl sm:text-2xl font-mono font-bold text-[#7eb8aa]">
-                  {formatCountdown(secondsUntilAllowed)}
-                </span>
-                <span className="text-[10px] text-stone-500 mt-0.5">
-                  (5 mins before start time)
-                </span>
+                <div className="flex flex-col items-end">
+                  <span className="text-lg sm:text-2xl font-mono font-bold text-[#7eb8aa]">
+                    {formatCountdown(secondsUntilAllowed)}
+                  </span>
+                  <span className="text-[10px] text-slate-500">
+                    (5 mins before start time)
+                  </span>
+                </div>
               </div>
             )}
           </div>
@@ -345,7 +345,7 @@ export function PreMeetingTestScreen({
       </Card>
 
       {mediaError && (
-        <Alert className="mb-6 rounded-xl border-amber-500/30 bg-amber-950/40 text-amber-200">
+        <Alert className="mb-4 sm:mb-6 rounded-2xl border-amber-500/30 bg-amber-950/40 text-amber-200">
           <AlertTriangle className="h-4 w-4 text-amber-400" />
           <AlertDescription className="text-amber-200">
             {mediaError}
@@ -354,10 +354,10 @@ export function PreMeetingTestScreen({
       )}
 
       {/* Main Testing Arena */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6 items-start">
         {/* Left Column: Video Preview (7 cols) */}
-        <div className="lg:col-span-7 flex flex-col gap-3">
-          <div className="relative aspect-video w-full rounded-2xl overflow-hidden bg-black/80 border border-white/10 shadow-2xl flex items-center justify-center">
+        <div className="lg:col-span-7 flex flex-col gap-2.5 sm:gap-3">
+          <div className="relative aspect-[4/3] sm:aspect-video w-full rounded-2xl sm:rounded-3xl overflow-hidden bg-[#181d26] border border-white/[0.08] shadow-[0_20px_50px_rgba(0,0,0,0.45)] flex items-center justify-center">
             {isVideoOn ? (
               <video
                 ref={videoRef}
@@ -367,46 +367,36 @@ export function PreMeetingTestScreen({
                 className="w-full h-full object-cover scale-x-[-1]"
               />
             ) : (
-              <div className="flex flex-col items-center gap-3 text-stone-400">
-                <div className="h-16 w-16 rounded-full bg-white/5 flex items-center justify-center border border-white/10">
-                  <CameraOff className="h-7 w-7 text-stone-400" />
+              <div className="flex flex-col items-center gap-3 text-slate-300 px-4 text-center">
+                <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-full bg-white/[0.06] flex items-center justify-center ring-1 ring-white/12">
+                  <VideoOff className="h-7 w-7 sm:h-8 sm:w-8 text-slate-300" />
                 </div>
-                <p className="text-sm font-medium">Camera is turned off</p>
+                <p className="text-sm font-medium text-slate-300">
+                  Camera is turned off
+                </p>
               </div>
             )}
 
-            <div className="absolute top-3 left-3 flex items-center gap-2">
-              {isVideoOn ? (
-                <Badge className="border-emerald-500/40 bg-black/60 backdrop-blur-md text-emerald-300 px-3 py-1 gap-1.5">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
-                  <span>Camera working</span>
-                </Badge>
-              ) : (
-                <Badge className="border-stone-600 bg-black/60 backdrop-blur-md text-stone-300 px-3 py-1 gap-1.5">
-                  <CameraOff className="h-3.5 w-3.5 text-stone-400" />
-                  <span>Camera off</span>
-                </Badge>
-              )}
-            </div>
-
-            <div className="absolute bottom-3 inset-x-3 flex items-center justify-center gap-3 bg-gradient-to-t from-black/80 via-black/40 to-transparent p-2 rounded-xl">
+            {/* Floating Glass Pill Controls */}
+            <div className="absolute bottom-3.5 sm:bottom-4 left-1/2 -translate-x-1/2 z-10 flex items-center gap-2 rounded-full bg-[#141820]/60 backdrop-blur-2xl border border-white/15 p-1.5 sm:p-2 shadow-[0_10px_35px_rgba(0,0,0,0.45)]">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
                     type="button"
                     size="icon"
-                    variant={isAudioOn ? "secondary" : "destructive"}
+                    variant="ghost"
                     onClick={toggleMic}
-                    className={`h-11 w-11 rounded-xl border ${
+                    aria-label={isAudioOn ? "Mute Microphone" : "Unmute Microphone"}
+                    className={`h-10 w-10 sm:h-11 sm:w-11 rounded-full transition-all duration-150 ${
                       isAudioOn
-                        ? "bg-white/15 border-white/20 text-white hover:bg-white/25"
-                        : "bg-red-500/80 border-red-500 text-white hover:bg-red-600"
+                        ? "bg-white/15 text-white hover:bg-white/25 hover:text-white"
+                        : "bg-[#d93025] text-white hover:bg-[#c5221f] hover:text-white shadow-sm"
                     }`}
                   >
                     {isAudioOn ? (
-                      <Mic className="h-5 w-5" />
+                      <Mic className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
                     ) : (
-                      <MicOff className="h-5 w-5" />
+                      <MicOff className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
                     )}
                   </Button>
                 </TooltipTrigger>
@@ -420,18 +410,19 @@ export function PreMeetingTestScreen({
                   <Button
                     type="button"
                     size="icon"
-                    variant={isVideoOn ? "secondary" : "destructive"}
+                    variant="ghost"
                     onClick={toggleCamera}
-                    className={`h-11 w-11 rounded-xl border ${
+                    aria-label={isVideoOn ? "Turn Camera Off" : "Turn Camera On"}
+                    className={`h-10 w-10 sm:h-11 sm:w-11 rounded-full transition-all duration-150 ${
                       isVideoOn
-                        ? "bg-white/15 border-white/20 text-white hover:bg-white/25"
-                        : "bg-red-500/80 border-red-500 text-white hover:bg-red-600"
+                        ? "bg-white/15 text-white hover:bg-white/25 hover:text-white"
+                        : "bg-[#d93025] text-white hover:bg-[#c5221f] hover:text-white shadow-sm"
                     }`}
                   >
                     {isVideoOn ? (
-                      <Camera className="h-5 w-5" />
+                      <Video className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
                     ) : (
-                      <CameraOff className="h-5 w-5" />
+                      <VideoOff className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
                     )}
                   </Button>
                 </TooltipTrigger>
@@ -445,11 +436,12 @@ export function PreMeetingTestScreen({
                   <Button
                     type="button"
                     size="icon"
-                    variant="secondary"
+                    variant="ghost"
                     onClick={() => setShowDeviceSettings(true)}
-                    className="h-11 w-11 rounded-xl bg-white/15 border border-white/20 text-white hover:bg-white/25"
+                    aria-label="Device Settings"
+                    className="h-10 w-10 sm:h-11 sm:w-11 rounded-full bg-white/15 text-white hover:bg-white/25 hover:text-white transition-all duration-150"
                   >
-                    <Settings className="h-5 w-5" />
+                    <SlidersHorizontal className="h-4.5 w-4.5 sm:h-5 sm:w-5" />
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent className="dark z-[300]">
@@ -458,25 +450,25 @@ export function PreMeetingTestScreen({
               </Tooltip>
             </div>
           </div>
-          <p className="text-xs text-stone-400 text-center">
+          <p className="text-xs text-slate-400 text-center">
             Look at the camera preview above to verify your lighting and angle.
           </p>
         </div>
 
         {/* Right Column: Audio & Device Verification (5 cols) */}
-        <div className="lg:col-span-5 flex flex-col gap-4">
+        <div className="lg:col-span-5 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-3.5 sm:gap-4">
           {/* Microphone Test Card */}
-          <Card className="rounded-2xl border-white/10 bg-white/4 text-white py-0">
-            <CardHeader className="p-5 pb-3 flex-row items-center justify-between space-y-0">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#44666C]/30 text-[#7eb8aa]">
+          <Card className="rounded-2xl sm:rounded-3xl border-white/[0.08] bg-[#1b2029]/85 backdrop-blur-xl text-white py-0">
+            <CardHeader className="p-4 sm:p-5 pb-3 flex-row items-center justify-between space-y-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#44666C]/30 text-[#7eb8aa]">
                   <Mic className="h-4 w-4" />
                 </div>
-                <div>
+                <div className="min-w-0">
                   <CardTitle className="text-sm font-semibold text-white">
                     Microphone Test
                   </CardTitle>
-                  <CardDescription className="text-[11px] text-stone-400">
+                  <CardDescription className="text-[11px] text-slate-400 truncate">
                     Speak to test audio level
                   </CardDescription>
                 </div>
@@ -485,20 +477,22 @@ export function PreMeetingTestScreen({
               {isAudioOn ? (
                 <Badge
                   variant="outline"
-                  className="border-emerald-500/30 text-emerald-400 gap-1"
+                  className="rounded-full border-[#7eb8aa]/30 bg-[#44666C]/20 text-[#9ad0c2] px-2.5 py-0.5 text-[11px]"
                 >
-                  <CheckCircle2 className="h-3 w-3" />
                   Active
                 </Badge>
               ) : (
-                <Badge variant="secondary" className="text-stone-400">
+                <Badge
+                  variant="secondary"
+                  className="rounded-full bg-white/10 text-slate-400 px-2.5 py-0.5 text-[11px]"
+                >
                   Muted
                 </Badge>
               )}
             </CardHeader>
 
-            <CardContent className="px-5 pb-5 pt-0">
-              <div className="flex items-center gap-1.5 h-6 bg-black/40 rounded-lg px-2.5 py-1 border border-white/10">
+            <CardContent className="px-4 sm:px-5 pb-4 sm:pb-5 pt-0">
+              <div className="flex items-center gap-1.5 h-7 bg-[#12161d] rounded-xl px-3 py-1 border border-white/[0.06]">
                 {Array.from({ length: 18 }).map((_, idx) => {
                   const threshold = (idx + 1) * (100 / 18);
                   const isBarLit = isAudioOn && audioLevel >= threshold;
@@ -517,7 +511,7 @@ export function PreMeetingTestScreen({
                 })}
               </div>
 
-              <div className="mt-2 flex items-center justify-between text-[11px] text-stone-400">
+              <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
                 <span>
                   {isAudioOn
                     ? audioLevel > 5
@@ -525,29 +519,29 @@ export function PreMeetingTestScreen({
                       : "Speak to test microphone volume."
                     : "Microphone is muted."}
                 </span>
-                <span className="font-mono text-stone-500">{audioLevel}%</span>
+                <span className="font-mono text-slate-500">{audioLevel}%</span>
               </div>
             </CardContent>
           </Card>
 
           {/* Speaker Sound Test Card */}
-          <Card className="rounded-2xl border-white/10 bg-white/4 text-white py-0">
-            <CardHeader className="p-5 pb-2 flex-row items-center gap-2.5 space-y-0">
-              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#44666C]/30 text-[#7eb8aa]">
+          <Card className="rounded-2xl sm:rounded-3xl border-white/[0.08] bg-[#1b2029]/85 backdrop-blur-xl text-white py-0">
+            <CardHeader className="p-4 sm:p-5 pb-2 flex-row items-center gap-2.5 space-y-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#44666C]/30 text-[#7eb8aa]">
                 <Volume2 className="h-4 w-4" />
               </div>
               <div>
                 <CardTitle className="text-sm font-semibold text-white">
                   Speaker Test
                 </CardTitle>
-                <CardDescription className="text-[11px] text-stone-400">
+                <CardDescription className="text-[11px] text-slate-400">
                   Check if you can hear audio
                 </CardDescription>
               </div>
             </CardHeader>
 
-            <CardContent className="px-5 pb-5 pt-1 space-y-3">
-              <p className="text-xs text-stone-300 leading-relaxed">
+            <CardContent className="px-4 sm:px-5 pb-4 sm:pb-5 pt-1 space-y-3">
+              <p className="text-xs text-slate-300 leading-relaxed">
                 Click below to play a test chime and ensure your speakers or
                 headphones are functioning.
               </p>
@@ -557,10 +551,10 @@ export function PreMeetingTestScreen({
                 variant="outline"
                 onClick={handleTestSpeaker}
                 disabled={isTestingSpeaker}
-                className={`w-full rounded-xl border-white/10 text-xs font-semibold ${
+                className={`w-full h-10 rounded-xl border-white/10 text-xs font-semibold transition-all ${
                   isTestingSpeaker
                     ? "bg-[#44666C] text-white border-transparent hover:bg-[#44666C]"
-                    : "bg-white/5 text-stone-200 hover:bg-white/10 hover:text-white"
+                    : "bg-white/[0.06] text-stone-200 hover:bg-white/12 hover:text-white"
                 }`}
               >
                 <Volume2 className="h-4 w-4" />
@@ -574,21 +568,21 @@ export function PreMeetingTestScreen({
           </Card>
 
           {/* Join Meeting Action Section */}
-          <Card className="rounded-2xl border-white/10 bg-linear-to-b from-white/6 to-white/2 text-white py-0">
-            <CardContent className="p-5 flex flex-col gap-3">
+          <Card className="order-first lg:order-last sm:col-span-2 lg:col-span-1 rounded-2xl sm:rounded-3xl border-white/[0.08] bg-[#1b2029]/95 backdrop-blur-xl text-white py-0 shadow-lg">
+            <CardContent className="p-4 sm:p-5 flex flex-col gap-3">
               {isBeforeAllowedJoin ? (
                 <div className="flex flex-col gap-2">
                   <Button
                     type="button"
                     disabled
-                    className="w-full h-11 rounded-xl bg-stone-700/60 text-sm font-semibold text-stone-400 border border-white/5"
+                    className="w-full h-11 rounded-full bg-white/[0.08] text-sm font-semibold text-slate-400 border border-white/[0.06]"
                   >
                     <Lock className="h-4 w-4" />
                     <span>
                       Join Call (Available in {formatCountdown(secondsUntilAllowed)})
                     </span>
                   </Button>
-                  <p className="text-[11px] text-stone-400 text-center leading-normal">
+                  <p className="text-[11px] text-slate-400 text-center leading-normal">
                     You will be able to join 5 minutes before the meeting start
                     time. The button will unlock automatically.
                   </p>
@@ -598,7 +592,7 @@ export function PreMeetingTestScreen({
                   <Button
                     type="button"
                     disabled
-                    className="w-full h-11 rounded-xl bg-stone-700/60 text-sm font-semibold text-stone-400"
+                    className="w-full h-11 rounded-full bg-white/[0.08] text-sm font-semibold text-slate-400"
                   >
                     Meeting Duration Expired
                   </Button>
@@ -606,7 +600,7 @@ export function PreMeetingTestScreen({
                     type="button"
                     variant="outline"
                     onClick={onLeave}
-                    className="w-full rounded-xl border-white/10 bg-white/5 text-xs font-medium text-stone-300 hover:bg-white/10 hover:text-white"
+                    className="w-full h-10 rounded-full border-white/10 bg-white/[0.06] text-xs font-medium text-stone-300 hover:bg-white/12 hover:text-white"
                   >
                     Return to Dashboard
                   </Button>
@@ -616,12 +610,12 @@ export function PreMeetingTestScreen({
                   <Button
                     type="button"
                     onClick={handleProceedToJoin}
-                    className="w-full h-11 rounded-xl bg-[#44666C] hover:bg-[#365a62] text-sm font-bold text-white shadow-lg shadow-[#44666C]/25"
+                    className="w-full h-11 rounded-full bg-[#44666C] hover:bg-[#385960] text-sm font-semibold text-white shadow-lg shadow-[#44666C]/25 transition-all"
                   >
                     <Video className="h-4 w-4" />
                     <span>Join Video Call Now</span>
                   </Button>
-                  <p className="text-[11px] text-emerald-400/90 text-center font-medium">
+                  <p className="text-[11px] text-[#8bc9b9] text-center font-medium">
                     Meeting window is open. Ready to connect!
                   </p>
                 </div>

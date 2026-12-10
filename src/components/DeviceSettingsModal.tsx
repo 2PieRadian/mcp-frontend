@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Camera, Mic, Volume2 } from "lucide-react";
+import { Mic, Video, Volume2 } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -79,7 +79,7 @@ export function DeviceSettingsModal({
 
   return (
     <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
-      <DialogContent className="dark z-[300] sm:max-w-md border-white/10 bg-[#0c1219] text-white p-6">
+      <DialogContent className="dark z-[300] sm:max-w-md rounded-2xl border-white/10 bg-[#181c24] text-white p-6">
         <DialogHeader className="text-left">
           <div className="flex items-center gap-2.5 mb-1">
             <img
@@ -101,7 +101,7 @@ export function DeviceSettingsModal({
           {/* Camera Selection */}
           <div className="space-y-2">
             <Label className="flex items-center gap-2 text-sm font-medium text-stone-200">
-              <Camera className="h-4 w-4 text-[#7eb8aa]" />
+              <Video className="h-4 w-4 text-[#7eb8aa]" />
               Camera
             </Label>
             <Select

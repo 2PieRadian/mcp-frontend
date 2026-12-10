@@ -225,23 +225,23 @@ export default function AppointmentVideoSession() {
     );
 
   return (
-    <div className="dark fixed inset-0 z-40 flex flex-col overflow-hidden bg-[#070a0f] text-white select-none">
+    <div className="dark fixed inset-0 z-40 flex flex-col overflow-hidden bg-[#14181f] text-white select-none">
       {/* Ambient background */}
       <div
-        className="pointer-events-none absolute inset-0 opacity-40"
+        className="pointer-events-none absolute inset-0 opacity-35"
         aria-hidden
       >
-        <div className="absolute -top-32 -right-32 h-96 w-96 rounded-full bg-[#44666C]/25 blur-[100px]" />
+        <div className="absolute -top-32 -right-32 h-96 w-96 rounded-full bg-[#44666C]/25 blur-[110px]" />
         <div className="absolute -bottom-48 -left-24 h-112 w-md rounded-full bg-[#2d4a52]/30 blur-[120px]" />
       </div>
 
-      <header className="relative z-10 shrink-0 border-b border-white/8 bg-[#0c1219]/85 backdrop-blur-xl">
+      <header className="relative z-10 shrink-0 border-b border-white/[0.08] bg-[#181c24]/85 backdrop-blur-xl">
         <div className="flex items-center gap-2 sm:gap-4 px-3 py-2.5 sm:px-5 sm:py-3.5">
           <Button
             type="button"
             variant="outline"
             onClick={() => setShowLeaveConfirm(true)}
-            className="rounded-xl border-white/10 bg-white/5 text-stone-200 hover:bg-white/10 hover:text-white"
+            className="h-9 rounded-full border-white/10 bg-white/[0.06] px-3 sm:px-3.5 text-stone-200 hover:bg-white/12 hover:text-white"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
             <span className="hidden sm:inline">Leave</span>
@@ -308,10 +308,10 @@ export default function AppointmentVideoSession() {
               type="button"
               onClick={handleJoinCall}
               disabled={isBeforeAllowedJoin}
-              className={`shrink-0 rounded-xl px-3 py-2 text-xs font-semibold ${
+              className={`shrink-0 rounded-full px-3.5 py-2 text-xs font-semibold ${
                 isBeforeAllowedJoin
-                  ? "bg-stone-700/50 text-stone-400 border border-white/5"
-                  : "bg-[#44666C] hover:bg-[#365a62] text-white"
+                  ? "bg-white/[0.08] text-slate-400 border border-white/[0.06]"
+                  : "bg-[#44666C] hover:bg-[#385960] text-white"
               }`}
             >
               <Video className="h-3.5 w-3.5" />
