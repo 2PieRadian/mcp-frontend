@@ -148,6 +148,27 @@ export default function ExpertLiveClassesTab() {
     );
   }
 
+  const distinctWeeklyCounts = Array.from(
+    new Set(
+      memberships
+        .map((m) => m.classesPerWeek)
+        .filter((n): n is number => typeof n === "number" && n > 0),
+    ),
+  );
+
+  const scheduleSummary = (() => {
+    if (distinctWeeklyCounts.length === 1) {
+      const count = distinctWeeklyCounts[0];
+      const studentLabel = memberships.length > 1 ? "students'" : "student's";
+      const classWord = count === 1 ? "class" : "classes";
+      return `Schedule your ${studentLabel} ${count} ${classWord} per week on any day that works for both of you.`;
+    }
+    if (distinctWeeklyCounts.length > 1) {
+      return "Schedule each student's weekly classes (per their membership) on any day that works for both of you.";
+    }
+    return "Schedule your student's weekly classes on any day that works for both of you.";
+  })();
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -156,9 +177,7 @@ export default function ExpertLiveClassesTab() {
             <GraduationCap className="w-5 h-5 text-primary" />
             Enrolled 1:1 Students
           </h2>
-          <p className="text-sm text-gray-600">
-            Schedule your student&apos;s X classes per week on any day that works for both of you.
-          </p>
+          <p className="text-sm text-gray-600">{scheduleSummary}</p>
         </div>
       </div>
 
@@ -236,7 +255,9 @@ export default function ExpertLiveClassesTab() {
                       </span>
                     </div>
                     <p className="text-sm text-gray-500 mt-1">
-                      {m.plan?.title} • {m.classDurationMinutes} mins per class • Valid{" "}
+                      {m.plan?.title} • {m.classesPerWeek}{" "}
+                      {m.classesPerWeek === 1 ? "class" : "classes"}/week •{" "}
+                      {m.classDurationMinutes} mins per class • Valid{" "}
                       {formatDateShort(m.startDate)} – {formatDateShort(m.endDate)}
                     </p>
                     {m.notes && (
