@@ -19,6 +19,30 @@ type Role = {
   description: string;
 };
 
+function extractRoleDescription(raw?: string | null): string {
+  const trimmed = raw?.trim() || "";
+  if (trimmed.startsWith("{") && trimmed.endsWith("}")) {
+    try {
+      const parsed = JSON.parse(trimmed) as {
+        text?: unknown;
+        description?: unknown;
+      };
+      if (parsed && typeof parsed === "object") {
+        if (typeof parsed.text === "string") {
+          return parsed.text.trim();
+        }
+        if (typeof parsed.description === "string") {
+          return parsed.description.trim();
+        }
+        return "";
+      }
+    } catch {
+      // Plain text description
+    }
+  }
+  return trimmed;
+}
+
 export default function Careers() {
   const [selectedDepartment, setSelectedDepartment] =
     useState("All Departments");
@@ -43,7 +67,9 @@ export default function Careers() {
               }) => ({
                 title: s.name,
                 department: s.domain?.name || "Other",
-                description: s.description || "No description available.",
+                description:
+                  extractRoleDescription(s.description) ||
+                  "No description available.",
               }),
             );
           setActiveRolesList(fetchedRoles);
