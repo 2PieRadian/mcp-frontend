@@ -3,6 +3,10 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../context/AuthContext";
 import { BACKEND_URL, getAvatarUrl } from "../lib/api";
+import {
+  clearAuthTokensAndUserCache,
+  setStoredAuthToken,
+} from "../lib/authStorage";
 import { consumeStoredOAuthRedirect } from "../lib/loginRedirect";
 import { queueLoginSuccessToast } from "../lib/loginSuccessToast";
 export default function OAuthCallback() {
@@ -32,7 +36,7 @@ export default function OAuthCallback() {
 
     const verifyOAuth = async () => {
       try {
-        localStorage.setItem("auth:token", token);
+        setStoredAuthToken(token);
 
         const response = await fetch(`${BACKEND_URL}/api/v1/auth/me`, {
           headers: {
@@ -71,7 +75,7 @@ export default function OAuthCallback() {
         navigate(consumeStoredOAuthRedirect("/"), { replace: true });
       } catch (error: any) {
         console.error("OAuth verification failed:", error);
-        localStorage.removeItem("auth:token");
+        clearAuthTokensAndUserCache();
 
         setStatus("error");
         setErrorMessage(error?.message || "Failed to verify authentication.");

@@ -1,4 +1,8 @@
 import { getAvatarUrl } from "./api";
+import {
+  clearAuthTokensAndUserCache,
+  getStoredAuthToken,
+} from "./authStorage";
 
 /** Minimal user shape for navbar / instant hydration (matches AuthUser fields we persist). */
 export type HydratedAuthUser = {
@@ -59,8 +63,14 @@ function readCachedAuthUser(): HydratedAuthUser | null {
   if (!raw) return null;
   try {
     const u = JSON.parse(raw) as Partial<HydratedAuthUser>;
-    if (!u || typeof u.email !== "string" || !u.email.trim()) return null;
-    return u as HydratedAuthUser;
+    if (!u) return null;
+    const hasEmail = typeof u.email === "string" && Boolean(u.email.trim());
+    const hasId = u.id != null && String(u.id).trim() !== "";
+    if (!hasEmail && !hasId) return null;
+    return {
+      ...u,
+      email: typeof u.email === "string" ? u.email : "",
+    } as HydratedAuthUser;
   } catch {
     return null;
   }
@@ -73,10 +83,9 @@ function authUserFromJwtPayload(p: Record<string, unknown>): HydratedAuthUser | 
       : typeof p.userEmail === "string"
         ? p.userEmail
         : "";
-  if (!email.trim()) return null;
-
   const idRaw = p.sub ?? p.userId ?? p.id;
   const id = idRaw != null ? String(idRaw) : undefined;
+  if (!email.trim() && !id) return null;
 
   const roleRaw = p.role;
   const role =
@@ -112,18 +121,17 @@ function authUserFromJwtPayload(p: Record<string, unknown>): HydratedAuthUser | 
 
 /**
  * Restore session for instant UI (navbar avatar) without calling the API.
- * Order: cached `auth:user` → JWT claims → null (and token cleared if unusable).
+ * Order: cached `auth:user` → JWT claims → null (never wipes a valid non-expired token).
  */
 export function readInitialSessionUser(): HydratedAuthUser | null {
-  const token = window.localStorage.getItem("auth:token");
+  const token = getStoredAuthToken();
   if (!token) {
     window.localStorage.removeItem("auth:user");
     return null;
   }
 
   if (isJwtExpired(token)) {
-    window.localStorage.removeItem("auth:token");
-    window.localStorage.removeItem("auth:user");
+    clearAuthTokensAndUserCache();
     return null;
   }
 
@@ -136,7 +144,5 @@ export function readInitialSessionUser(): HydratedAuthUser | null {
     if (fromJwt) return fromJwt;
   }
 
-  window.localStorage.removeItem("auth:token");
-  window.localStorage.removeItem("auth:user");
   return null;
 }

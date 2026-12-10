@@ -9,6 +9,7 @@ import PrimaryButton from "./PrimaryButton";
 import FormFooterLink from "./FormFooterLink";
 import AuthImage from "./AuthImage";
 import { BACKEND_URL, getAvatarUrl } from "../lib/api";
+import { setStoredAuthToken } from "../lib/authStorage";
 import { ArrowLeft, Mail, Phone, Shield, User, Check, Pencil, X, AlertCircle } from "lucide-react";
 
 type SignupStep = "email" | "emailOtp" | "phone" | "phoneOtp" | "details";
@@ -313,7 +314,7 @@ export default function SignupForm() {
       const { user, token } = data;
 
       if (token) {
-        window.localStorage.setItem("auth:token", token);
+        setStoredAuthToken(token);
       }
 
       const avatarValue = user.avatar || user.avatarUrl;

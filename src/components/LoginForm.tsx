@@ -10,6 +10,7 @@ import FormFooterLink from "./FormFooterLink";
 import AuthImage from "./AuthImage";
 import ForgotPasswordModal from "./ForgotPasswordModal";
 import { BACKEND_URL, getAvatarUrl } from "../lib/api";
+import { setStoredAuthToken } from "../lib/authStorage";
 import { rememberRedirectForOAuth } from "../lib/loginRedirect";
 import { queueLoginSuccessToast } from "../lib/loginSuccessToast";
 
@@ -63,7 +64,7 @@ export default function LoginForm({ returnTo = "/" }: LoginFormProps) {
       const { user, token } = data;
 
       if (token) {
-        window.localStorage.setItem("auth:token", token);
+        setStoredAuthToken(token);
       }
 
       // Map backend user shape to AuthUser

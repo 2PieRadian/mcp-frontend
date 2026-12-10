@@ -3,6 +3,7 @@ import {
   useContext,
   useState,
   useCallback,
+  useEffect,
   useRef,
   type ReactNode,
 } from "react";
@@ -11,6 +12,7 @@ import { isJwtExpired, readInitialSessionUser } from "../lib/authSession";
 import {
   clearAllAuthPersistence,
   clearAuthTokensAndUserCache,
+  getStoredAuthToken,
 } from "../lib/authStorage";
 
 export type AuthUser = {
@@ -108,7 +110,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (typeof window === "undefined") return null;
     return readInitialSessionUser() as AuthUser | null;
   });
-  const [isLoading] = useState(false);
+  const [isLoading, setIsLoading] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    const token = getStoredAuthToken();
+    if (!token || isJwtExpired(token)) return false;
+    const initialUser = readInitialSessionUser();
+    return !initialUser || !initialUser.email;
+  });
 
   const abortInFlightRefresh = useCallback(() => {
     refreshAbortRef.current?.abort();
@@ -121,14 +129,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     refreshAbortRef.current = ac;
     const { signal } = ac;
 
-    const token = window.localStorage.getItem("auth:token");
+    const token = getStoredAuthToken();
     if (!token) {
-      if (!signal.aborted) setUser(null);
+      if (!signal.aborted) {
+        setUser(null);
+        setIsLoading(false);
+      }
       return false;
     }
     if (isJwtExpired(token)) {
       if (!signal.aborted) {
         setUser(null);
+        setIsLoading(false);
         clearAuthTokensAndUserCache();
       }
       return false;
@@ -140,6 +152,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         `${BACKEND_URL}/api/v1/me`,
       ];
       let lastError: unknown = null;
+      let sawUnauthorized = false;
 
       for (const url of endpoints) {
         try {
@@ -147,6 +160,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             headers: { Authorization: `Bearer ${token}` },
             signal,
           });
+
+          if (response.status === 401 || response.status === 403) {
+            sawUnauthorized = true;
+            lastError = new Error(
+              `Unauthorized current user response (${response.status})`,
+            );
+            continue;
+          }
 
           if (!response.ok) {
             lastError = new Error(
@@ -166,6 +187,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           }
 
           setUser(mapped);
+          setIsLoading(false);
           window.localStorage.setItem("auth:user", JSON.stringify(mapped));
           return true;
         } catch (err) {
@@ -176,15 +198,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       }
 
-      throw lastError ?? new Error("Failed to fetch current user");
+      if (sawUnauthorized) {
+        console.warn("Auth /me rejected token; logging out.", lastError);
+        if (!signal.aborted) {
+          setUser(null);
+          setIsLoading(false);
+          clearAuthTokensAndUserCache();
+        }
+        return false;
+      }
+
+      console.warn(
+        "Auth /me refresh failed transiently; keeping local session.",
+        lastError,
+      );
+      if (!signal.aborted) {
+        setIsLoading(false);
+      }
+      return false;
     } catch (error) {
       if (error instanceof DOMException && error.name === "AbortError") {
         return false;
       }
-      console.warn("Auth /me refresh failed; logging out.", error);
+      console.warn(
+        "Auth /me refresh error; keeping local session.",
+        error,
+      );
       if (!signal.aborted) {
-        setUser(null);
-        clearAuthTokensAndUserCache();
+        setIsLoading(false);
       }
       return false;
     }
@@ -194,10 +235,47 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(readInitialSessionUser() as AuthUser | null);
   }, []);
 
+  useEffect(() => {
+    const token = getStoredAuthToken();
+    if (token && !isJwtExpired(token)) {
+      const initial = readInitialSessionUser();
+      if (!initial || !initial.email) {
+        void refreshUserFromServer();
+      }
+    }
+
+    const handleStorage = (e: StorageEvent) => {
+      if (
+        e.key === "auth:token" ||
+        e.key === "auth:user" ||
+        e.key === null
+      ) {
+        syncSessionFromStorage();
+      }
+    };
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        syncSessionFromStorage();
+      }
+    };
+
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener("focus", syncSessionFromStorage);
+    document.addEventListener("visibilitychange", handleVisibility);
+
+    return () => {
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("focus", syncSessionFromStorage);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [refreshUserFromServer, syncSessionFromStorage]);
+
   const login = useCallback(
     (nextUser: AuthUser) => {
       abortInFlightRefresh();
       setUser(nextUser);
+      setIsLoading(false);
       window.localStorage.setItem("auth:user", JSON.stringify(nextUser));
     },
     [abortInFlightRefresh],
@@ -206,6 +284,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     abortInFlightRefresh();
     setUser(null);
+    setIsLoading(false);
     clearAllAuthPersistence();
   }, [abortInFlightRefresh]);
 
