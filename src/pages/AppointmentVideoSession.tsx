@@ -22,6 +22,7 @@ import {
   type ExpertAppointment,
   type MyAppointment,
 } from "../lib/api";
+import { getAppointmentStatusLabel } from "../lib/statusLabels";
 import { WebRTCSession } from "../components/WebRTCSession";
 import { PreMeetingTestScreen } from "../components/PreMeetingTestScreen";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -339,7 +340,7 @@ export default function AppointmentVideoSession() {
           <AlertDescription className="text-stone-300">
             Session ended — status{" "}
             <span className="font-semibold text-[#7eb8aa]">
-              {terminalBanner}
+              {getAppointmentStatusLabel(terminalBanner)}
             </span>
           </AlertDescription>
           <Link
@@ -399,7 +400,8 @@ export default function AppointmentVideoSession() {
                   className="mx-auto h-9 w-auto object-contain opacity-90"
                 />
                 <p className="text-stone-300 text-sm">
-                  This appointment is no longer active ({appointment.status}).
+                  This appointment is no longer active (
+                  {getAppointmentStatusLabel(appointment.status)}).
                 </p>
                 <Button asChild className="rounded-xl bg-[#44666C] hover:bg-[#365a62] text-white">
                   <Link to={dashboardPath}>Back to dashboard</Link>

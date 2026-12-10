@@ -16,6 +16,7 @@ import {
   scheduleLiveClass,
   type StudentMembershipItem,
 } from "../../../lib/api";
+import { getMembershipStatusLabel } from "../../../lib/statusLabels";
 
 function formatDateTime(iso: string) {
   return new Date(iso).toLocaleString("en-IN", {
@@ -251,7 +252,7 @@ export default function ExpertLiveClassesTab() {
                             : "bg-gray-100 text-gray-600"
                         }`}
                       >
-                        {m.status}
+                        {getMembershipStatusLabel(m.status)}
                       </span>
                     </div>
                     <p className="text-sm text-gray-500 mt-1">

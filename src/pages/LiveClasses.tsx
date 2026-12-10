@@ -23,6 +23,10 @@ import {
   type PublicMembershipPlan,
   type StudentMembershipItem,
 } from "../lib/api";
+import {
+  getAppointmentStatusLabel,
+  getMembershipStatusLabel,
+} from "../lib/statusLabels";
 
 function formatShortDate(iso: string) {
   return new Date(iso).toLocaleDateString("en-IN", {
@@ -44,35 +48,36 @@ function formatDateTime(iso: string) {
 }
 
 function getClassStatusBadge(status: string) {
+  const label = getAppointmentStatusLabel(status);
   switch (status) {
     case "SCHEDULED":
       return {
-        label: "Scheduled",
+        label,
         className: "bg-amber-50 text-amber-800 border border-amber-200",
       };
     case "IN_PROGRESS":
       return {
-        label: "In Progress",
+        label,
         className: "bg-blue-50 text-blue-800 border border-blue-200",
       };
     case "COMPLETED":
       return {
-        label: "Completed",
+        label,
         className: "bg-emerald-50 text-emerald-800 border border-emerald-200",
       };
     case "NO_SHOW":
       return {
-        label: "No Show",
+        label,
         className: "bg-orange-50 text-orange-800 border border-orange-200",
       };
     case "CANCELLED":
       return {
-        label: "Cancelled",
+        label,
         className: "bg-gray-100 text-gray-600 border border-gray-200",
       };
     default:
       return {
-        label: status,
+        label,
         className: "bg-gray-100 text-gray-600 border border-gray-200",
       };
   }
@@ -469,7 +474,7 @@ export default function LiveClasses() {
                               : "bg-slate-100 text-slate-600"
                           }`}
                         >
-                          {selectedMembership.status}
+                          {getMembershipStatusLabel(selectedMembership.status)}
                         </span>
                       </div>
 
@@ -643,7 +648,7 @@ export default function LiveClasses() {
                               : "bg-gray-100 text-gray-600"
                           }`}
                         >
-                          {m.status}
+                          {getMembershipStatusLabel(m.status)}
                         </span>
                       </div>
 
