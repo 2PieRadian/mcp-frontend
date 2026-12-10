@@ -225,31 +225,31 @@ export default function LiveClasses() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-10 space-y-5 sm:space-y-6">
         {/* Page Header */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center shrink-0 mt-0.5">
-              <GraduationCap className="w-5 h-5 sm:w-6 sm:h-6 text-[#44666C]" />
+          <div className="flex items-start gap-3.5">
+            <div className="w-11 h-11 rounded-xl bg-teal-50 border border-teal-100 flex items-center justify-center shrink-0 mt-0.5">
+              <GraduationCap className="w-6 h-6 text-[#44666C]" />
             </div>
             <div className="min-w-0">
-              <h1 className="text-xl sm:text-3xl font-bold text-[#304048] leading-tight">
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-[#1e2d35] leading-tight">
                 1-on-1 Live Classes &amp; Memberships
               </h1>
-              <p className="text-sm sm:text-base text-gray-600 mt-1 leading-relaxed">
+              <p className="text-sm sm:text-base text-slate-600 mt-1.5 leading-relaxed max-w-2xl">
                 Learn any subject 1:1 with a dedicated teacher. Pick a monthly, 3-month, 6-month, or yearly plan.
               </p>
             </div>
           </div>
 
-          <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto bg-gray-100 p-1 rounded-xl shrink-0">
+          <div className="grid grid-cols-2 sm:inline-flex w-full sm:w-auto bg-slate-100 p-1 rounded-xl shrink-0">
             <button
               type="button"
               onClick={() => {
                 setTab("browse");
                 setSelectedMembershipId(null);
               }}
-              className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-center transition-all cursor-pointer ${
+              className={`px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-center transition-all cursor-pointer ${
                 tab === "browse"
-                  ? "bg-white text-[#304048] shadow-sm"
-                  : "text-gray-600 hover:text-gray-900"
+                  ? "bg-white text-[#1e2d35] shadow-sm"
+                  : "text-slate-600 hover:text-slate-900"
               }`}
             >
               Browse Plans
@@ -261,10 +261,10 @@ export default function LiveClasses() {
                   setTab("my");
                   setSelectedMembershipId(null);
                 }}
-                className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-center transition-all cursor-pointer ${
+                className={`px-3.5 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-center transition-all cursor-pointer ${
                   tab === "my"
-                    ? "bg-white text-[#304048] shadow-sm"
-                    : "text-gray-600 hover:text-gray-900"
+                    ? "bg-white text-[#1e2d35] shadow-sm"
+                    : "text-slate-600 hover:text-slate-900"
                 }`}
               >
                 My Memberships ({myMemberships.length})
@@ -353,19 +353,19 @@ export default function LiveClasses() {
                       </div>
 
                       <div>
-                        <h3 className="text-lg sm:text-xl font-bold text-[#304048] leading-snug">
+                        <h3 className="text-xl font-bold tracking-tight text-[#1e2d35] leading-snug">
                           {plan.title}
                         </h3>
                         {plan.description && (
-                          <p className="text-sm text-gray-600 mt-1 leading-relaxed">
+                          <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
                             {plan.description}
                           </p>
                         )}
                       </div>
 
-                      <div className="text-2xl sm:text-3xl font-extrabold text-[#304048]">
+                      <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1e2d35]">
                         ₹{plan.price.toLocaleString("en-IN")}
-                        <span className="text-xs sm:text-sm font-normal text-gray-500">
+                        <span className="text-xs sm:text-sm font-medium text-slate-500">
                           {" "}
                           / {plan.durationLabel}
                         </span>
@@ -449,42 +449,42 @@ export default function LiveClasses() {
                 <button
                   type="button"
                   onClick={() => setSelectedMembershipId(null)}
-                  className="inline-flex items-center gap-2 text-sm font-semibold text-[#44666C] hover:text-[#365a62] cursor-pointer"
+                  className="inline-flex items-center gap-2 text-sm font-semibold text-[#44666C] hover:text-[#2c464b] cursor-pointer"
                 >
                   <ArrowLeft className="w-4 h-4" />
                   Back to My Memberships
                 </button>
 
-                <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-4 sm:p-6 space-y-4">
-                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
-                    <div className="space-y-1.5 min-w-0">
+                <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-5 sm:p-7 space-y-5">
+                  <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
+                    <div className="space-y-2 min-w-0">
                       <div className="flex items-center justify-between sm:justify-start gap-2">
-                        <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 truncate">
+                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-100 truncate">
                           {selectedMembership.specialization?.name}
                         </span>
                         <span
-                          className={`px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 ${
+                          className={`px-3 py-1 rounded-full text-xs font-semibold shrink-0 ${
                             selectedMembership.status === "ACTIVE"
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-gray-100 text-gray-600"
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200/70"
+                              : "bg-slate-100 text-slate-600"
                           }`}
                         >
                           {selectedMembership.status}
                         </span>
                       </div>
 
-                      <h2 className="text-lg sm:text-xl font-bold text-[#304048] leading-snug">
+                      <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-[#1e2d35] leading-snug">
                         {selectedMembership.plan?.title} — Classes
                       </h2>
 
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-gray-600">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm font-medium text-slate-600">
                         <span className="inline-flex items-center gap-1.5">
-                          <Calendar className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                          <Calendar className="w-4 h-4 text-[#44666C]/80 shrink-0" />
                           {formatShortDate(selectedMembership.startDate)} –{" "}
                           {formatShortDate(selectedMembership.endDate)}
                         </span>
                         <span className="inline-flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                          <Clock className="w-4 h-4 text-[#44666C]/80 shrink-0" />
                           {selectedMembership.classesPerWeek}{" "}
                           {selectedMembership.classesPerWeek === 1 ? "class" : "classes"}
                           /week • {selectedMembership.classDurationMinutes} mins / class
@@ -492,7 +492,7 @@ export default function LiveClasses() {
                       </div>
                     </div>
 
-                    <div className="text-xs sm:text-sm font-medium text-gray-700 flex items-center gap-2 bg-gray-50 border border-gray-100 px-3.5 py-2.5 rounded-xl shrink-0">
+                    <div className="text-sm font-medium text-[#1e2d35] flex items-center gap-2 bg-slate-50 border border-slate-200/80 px-4 py-2.5 rounded-xl shrink-0">
                       <UserCheck className="w-4 h-4 text-[#44666C] shrink-0" />
                       <span className="truncate">
                         {selectedMembership.expert?.user?.name
@@ -503,14 +503,14 @@ export default function LiveClasses() {
                   </div>
 
                   {/* Class Filter Tabs */}
-                  <div className="grid grid-cols-3 sm:inline-flex w-full sm:w-auto bg-gray-100 p-1 rounded-xl">
+                  <div className="grid grid-cols-3 sm:inline-flex w-full sm:w-auto bg-slate-100 p-1 rounded-xl">
                     <button
                       type="button"
                       onClick={() => setClassFilter("upcoming")}
                       className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-center transition-all cursor-pointer ${
                         classFilter === "upcoming"
-                          ? "bg-white text-[#304048] shadow-sm"
-                          : "text-gray-600 hover:text-gray-900"
+                          ? "bg-white text-[#1e2d35] shadow-sm"
+                          : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
                       Upcoming ({upcomingAppointments.length})
@@ -520,8 +520,8 @@ export default function LiveClasses() {
                       onClick={() => setClassFilter("all")}
                       className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-center transition-all cursor-pointer ${
                         classFilter === "all"
-                          ? "bg-white text-[#304048] shadow-sm"
-                          : "text-gray-600 hover:text-gray-900"
+                          ? "bg-white text-[#1e2d35] shadow-sm"
+                          : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
                       All ({allAppointments.length})
@@ -531,8 +531,8 @@ export default function LiveClasses() {
                       onClick={() => setClassFilter("completed")}
                       className={`px-3 sm:px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-center transition-all cursor-pointer ${
                         classFilter === "completed"
-                          ? "bg-white text-[#304048] shadow-sm"
-                          : "text-gray-600 hover:text-gray-900"
+                          ? "bg-white text-[#1e2d35] shadow-sm"
+                          : "text-slate-600 hover:text-slate-900"
                       }`}
                     >
                       Completed ({completedAppointments.length})
@@ -541,7 +541,7 @@ export default function LiveClasses() {
 
                   {/* Classes List */}
                   {visibleAppointments.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50/60 px-4 py-8 text-center text-xs sm:text-sm text-gray-500">
+                    <div className="rounded-xl border border-dashed border-slate-200 bg-slate-50/70 px-4 py-10 text-center text-sm text-slate-500">
                       {classFilter === "upcoming"
                         ? "No upcoming classes scheduled yet. You'll get an email & push notification as soon as your teacher schedules one."
                         : classFilter === "completed"
@@ -549,34 +549,43 @@ export default function LiveClasses() {
                           : "No classes scheduled for this membership yet."}
                     </div>
                   ) : (
-                    <div className="divide-y divide-gray-100 border border-gray-100 rounded-xl overflow-hidden">
+                    <div className="space-y-3">
                       {visibleAppointments.map((apt) => {
                         const badge = getClassStatusBadge(apt.status);
                         const canJoin =
                           apt.status === "SCHEDULED" ||
                           apt.status === "IN_PROGRESS";
+                        const classNameTitle =
+                          apt.userConcern?.trim() || "1:1 Live Class";
 
                         return (
                           <div
                             key={apt.id}
-                            className="p-3.5 sm:p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                            className="p-4 sm:p-5 rounded-xl border border-slate-200/90 bg-slate-50/40 hover:bg-white hover:border-slate-300/90 transition-all flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
                           >
-                            <div className="min-w-0 space-y-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-sm font-semibold text-gray-900">
-                                  {formatDateTime(apt.startAt)}
-                                </span>
+                            <div className="min-w-0 space-y-2">
+                              <div className="flex flex-wrap items-center gap-2.5">
+                                <h3 className="text-base sm:text-lg font-bold tracking-tight text-[#1a272e] leading-snug break-words">
+                                  {classNameTitle}
+                                </h3>
                                 <span
-                                  className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${badge.className}`}
+                                  className={`px-2.5 py-0.5 rounded-full text-xs font-semibold shrink-0 ${badge.className}`}
                                 >
                                   {badge.label}
                                 </span>
                               </div>
-                              {apt.userConcern && (
-                                <div className="text-xs text-gray-500 break-words">
-                                  Topic: {apt.userConcern}
-                                </div>
-                              )}
+                              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm font-medium text-slate-600">
+                                <span className="inline-flex items-center gap-1.5">
+                                  <Calendar className="w-4 h-4 text-[#44666C] shrink-0" />
+                                  <span>{formatDateTime(apt.startAt)}</span>
+                                </span>
+                                <span className="inline-flex items-center gap-1.5 text-slate-500">
+                                  <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                                  <span>
+                                    {selectedMembership.classDurationMinutes} mins
+                                  </span>
+                                </span>
+                              </div>
                             </div>
 
                             {canJoin && (
@@ -585,7 +594,7 @@ export default function LiveClasses() {
                                 onClick={() =>
                                   navigate(`/appointments/${apt.id}/video`)
                                 }
-                                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-4 py-2.5 sm:py-2 rounded-xl bg-[#44666C] hover:bg-[#365a62] text-white text-xs font-semibold cursor-pointer shrink-0"
+                                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#44666C] hover:bg-[#365a62] text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer shrink-0"
                               >
                                 <Video className="w-4 h-4" />
                                 Join 1:1 Class
@@ -638,17 +647,17 @@ export default function LiveClasses() {
                         </span>
                       </div>
 
-                      <h3 className="text-lg sm:text-xl font-bold text-[#304048] leading-snug">
+                      <h3 className="text-xl font-bold tracking-tight text-[#1e2d35] leading-snug">
                         {m.plan?.title}
                       </h3>
 
-                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs sm:text-sm text-gray-600">
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm font-medium text-slate-600">
                         <span className="inline-flex items-center gap-1.5">
-                          <Calendar className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                          <Calendar className="w-4 h-4 text-[#44666C]/80 shrink-0" />
                           {formatShortDate(m.startDate)} – {formatShortDate(m.endDate)}
                         </span>
                         <span className="inline-flex items-center gap-1.5">
-                          <Clock className="w-3.5 h-3.5 text-gray-400 shrink-0" />
+                          <Clock className="w-4 h-4 text-[#44666C]/80 shrink-0" />
                           {m.classesPerWeek}{" "}
                           {m.classesPerWeek === 1 ? "class" : "classes"}/week •{" "}
                           {m.classDurationMinutes} mins / class
@@ -656,7 +665,7 @@ export default function LiveClasses() {
                       </div>
                     </div>
 
-                    <div className="text-xs sm:text-sm font-medium text-gray-700 flex items-center gap-2 bg-gray-50 border border-gray-100 px-3.5 py-2.5 rounded-xl shrink-0">
+                    <div className="text-sm font-medium text-[#1e2d35] flex items-center gap-2 bg-slate-50 border border-slate-200/80 px-4 py-2.5 rounded-xl shrink-0">
                       <UserCheck className="w-4 h-4 text-[#44666C] shrink-0" />
                       <span className="truncate">
                         {m.expert?.user?.name

@@ -311,21 +311,20 @@ export default function ExpertLiveClassesTab() {
                     <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-500">
                       Upcoming 1:1 Classes
                     </h4>
-                    <div className="divide-y divide-gray-100 border border-gray-100 rounded-xl">
+                    <div className="space-y-2.5">
                       {upcoming.map((apt) => (
                         <div
                           key={apt.id}
-                          className="p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+                          className="p-4 rounded-xl border border-slate-200/90 bg-slate-50/40 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
                         >
-                          <div>
-                            <div className="text-sm font-semibold text-gray-900">
-                              {formatDateTime(apt.startAt)}
+                          <div className="min-w-0 space-y-1">
+                            <div className="text-base font-bold tracking-tight text-slate-900 leading-snug break-words">
+                              {apt.userConcern?.trim() || "1:1 Live Class"}
                             </div>
-                            {apt.userConcern && (
-                              <div className="text-xs text-gray-500 mt-0.5">
-                                Topic: {apt.userConcern}
-                              </div>
-                            )}
+                            <div className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-medium text-slate-600">
+                              <Clock className="w-3.5 h-3.5 text-primary/80 shrink-0" />
+                              <span>{formatDateTime(apt.startAt)}</span>
+                            </div>
                           </div>
                           <div className="flex flex-wrap items-center gap-2">
                             <button
