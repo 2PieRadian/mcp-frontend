@@ -545,6 +545,15 @@ export default function MobileNavModal({
             </>
           )}
 
+          {user?.role !== "EXPERT" && (
+            <MobileNavItem
+              textKey="liveClasses"
+              label="Live Classes"
+              to="/live-classes"
+              onClick={onClose}
+            />
+          )}
+
           <MobileNavItem
             textKey="careers"
             label="Careers"

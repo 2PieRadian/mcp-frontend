@@ -262,6 +262,14 @@ export default function Navbar() {
                 />
               </>
             )}
+            {user?.role !== "EXPERT" && (
+              <NavbarItem
+                textKey="liveClasses"
+                label="Live Classes"
+                link="/live-classes"
+                isActive={location.pathname === "/live-classes"}
+              />
+            )}
             <NavbarItem
               textKey="careers"
               label="Careers"
