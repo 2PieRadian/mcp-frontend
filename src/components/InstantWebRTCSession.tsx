@@ -4,7 +4,6 @@ import {
   ChevronRight,
   Clock,
   Copy,
-  Eye,
   LogOut,
   Maximize2,
   MessageSquare,
@@ -1878,15 +1877,6 @@ export function InstantWebRTCSession({
                   </div>
                 </button>
                 <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => viewParticipantFromList(p)}
-                    title={`View ${p.isLocal ? "your video" : p.name}`}
-                    aria-label={`View ${p.name}`}
-                    className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] border border-white/10 text-slate-300 hover:bg-[#44666C]/50 hover:text-white transition-colors"
-                  >
-                    <Eye className="w-3.5 h-3.5" />
-                  </button>
                   {p.screenTrack && (
                     <button
                       type="button"
