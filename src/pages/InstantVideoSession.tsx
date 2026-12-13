@@ -544,12 +544,13 @@ export default function InstantVideoSession() {
           />
         ) : (
           /* Pre-join Lobby & Device Check */
-          <div className="flex flex-1 flex-col overflow-y-auto px-3.5 py-4 sm:px-6 sm:py-6 lg:px-8 max-w-6xl mx-auto w-full">
-            {/* Banner */}
-            <Card className="mb-4 sm:mb-6 rounded-2xl sm:rounded-3xl border-white/[0.08] bg-[#1b2029]/90 backdrop-blur-xl text-white shadow-xl py-0">
-              <CardContent className="p-4 sm:p-5">
-                <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3.5 sm:gap-4">
-                  <div className="space-y-1.5 sm:space-y-2">
+          <div className="min-h-0 flex-1 overflow-y-auto w-full">
+            <div className="mx-auto w-full max-w-6xl px-3.5 py-4 sm:px-6 sm:py-6 lg:px-8">
+              {/* Banner */}
+              <Card className="mb-4 sm:mb-6 shrink-0 rounded-2xl sm:rounded-3xl border-white/[0.08] bg-[#1b2029]/90 backdrop-blur-xl text-white shadow-xl py-0">
+                <CardContent className="p-4 sm:p-5">
+                  <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3.5 sm:gap-4">
+                    <div className="min-w-0 space-y-1.5 sm:space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge className="bg-[#44666C]/30 border-[#7eb8aa]/25 text-[#a8d4c4] hover:bg-[#44666C]/40 rounded-full px-3 py-1 gap-1.5 text-[11px]">
                         <Video className="w-3.5 h-3.5" />
@@ -839,6 +840,7 @@ export default function InstantVideoSession() {
                   </CardContent>
                 </Card>
               </div>
+            </div>
             </div>
           </div>
         )}
