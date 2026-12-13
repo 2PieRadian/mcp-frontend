@@ -71,6 +71,12 @@ interface ParticipantViewModel {
   screenAudioTrack?: Track;
 }
 
+export interface InstantSessionTimer {
+  remainingSeconds: number | null;
+  totalDurationSeconds: number | null;
+  elapsedSeconds: number;
+}
+
 interface InstantWebRTCSessionProps {
   roomCode: string;
   meetingTitle: string;
@@ -87,6 +93,7 @@ interface InstantWebRTCSessionProps {
   onLeave: () => void;
   onRoomFull: (message: string) => void;
   onRoomError: (reason: string, message: string) => void;
+  onTimerUpdate?: (timer: InstantSessionTimer | null) => void;
 }
 
 function parseParticipantMetadata(raw?: string): { avatarUrl?: string | null } {
@@ -254,6 +261,7 @@ export function InstantWebRTCSession({
   onLeave,
   onRoomFull,
   onRoomError,
+  onTimerUpdate,
 }: InstantWebRTCSessionProps) {
   const [socket, setSocket] = useState<Socket | null>(null);
   const roomRef = useRef<Room | null>(null);
@@ -423,6 +431,20 @@ export function InstantWebRTCSession({
     }, 1000);
     return () => clearInterval(interval);
   }, [isMeetingEnded]);
+
+  useEffect(() => {
+    onTimerUpdate?.({
+      remainingSeconds,
+      totalDurationSeconds,
+      elapsedSeconds,
+    });
+  }, [onTimerUpdate, remainingSeconds, totalDurationSeconds, elapsedSeconds]);
+
+  useEffect(() => {
+    return () => {
+      onTimerUpdate?.(null);
+    };
+  }, [onTimerUpdate]);
 
   useEffect(() => {
     let active = true;
@@ -913,7 +935,7 @@ export function InstantWebRTCSession({
       {/* Toast Notification */}
       {toastMessage && (
         <Badge
-          className={`absolute top-14 left-1/2 -translate-x-1/2 z-50 px-5 py-2 rounded-full text-sm font-medium text-white shadow-lg border-0 ${
+          className={`absolute ${onTimerUpdate ? "top-4" : "top-14"} left-1/2 -translate-x-1/2 z-50 px-5 py-2 rounded-full text-sm font-medium text-white shadow-lg border-0 ${
             toastMessage.type === "join" ? "bg-[#44666C]" : "bg-red-500"
           }`}
         >
@@ -933,39 +955,41 @@ export function InstantWebRTCSession({
         </Badge>
       )}
 
-      {/* Timer Pill (Countdown if duration set, else elapsed timer) */}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <div
-            className={`absolute top-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold backdrop-blur-md border shadow-lg ${
-              remainingSeconds !== null && remainingSeconds <= 60
-                ? "bg-red-500/30 text-red-200 border-red-500/50"
-                : remainingSeconds !== null && remainingSeconds <= 300
-                  ? "bg-amber-500/30 text-amber-200 border-amber-500/50"
-                  : "bg-[#121a24]/90 text-stone-200 border-white/15"
-            }`}
-          >
-            <Clock className="w-3.5 h-3.5 text-[#7eb8aa]" />
-            <span className="font-mono text-sm tracking-wide">
-              {remainingSeconds !== null
-                ? formatTimer(remainingSeconds)
-                : formatTimer(elapsedSeconds)}
-            </span>
-            {remainingSeconds !== null &&
-              remainingSeconds <= 300 &&
-              remainingSeconds > 0 && (
-                <span className="text-[10px] uppercase font-bold text-amber-400 ml-1">
-                  Ending soon
-                </span>
-              )}
-          </div>
-        </TooltipTrigger>
-        <TooltipContent className="dark z-[300]">
-          {remainingSeconds !== null && totalDurationSeconds
-            ? `Session time remaining (${Math.round(totalDurationSeconds / 60)}m limit)`
-            : "Session duration"}
-        </TooltipContent>
-      </Tooltip>
+      {/* Timer Pill (shown here only if parent header does not render it) */}
+      {!onTimerUpdate && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <div
+              className={`absolute top-4 left-1/2 -translate-x-1/2 z-40 flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold backdrop-blur-md border shadow-lg ${
+                remainingSeconds !== null && remainingSeconds <= 60
+                  ? "bg-red-500/30 text-red-200 border-red-500/50"
+                  : remainingSeconds !== null && remainingSeconds <= 300
+                    ? "bg-amber-500/30 text-amber-200 border-amber-500/50"
+                    : "bg-[#121a24]/90 text-stone-200 border-white/15"
+              }`}
+            >
+              <Clock className="w-3.5 h-3.5 text-[#7eb8aa]" />
+              <span className="font-mono text-sm tracking-wide">
+                {remainingSeconds !== null
+                  ? formatTimer(remainingSeconds)
+                  : formatTimer(elapsedSeconds)}
+              </span>
+              {remainingSeconds !== null &&
+                remainingSeconds <= 300 &&
+                remainingSeconds > 0 && (
+                  <span className="text-[10px] uppercase font-bold text-amber-400 ml-1">
+                    Ending soon
+                  </span>
+                )}
+            </div>
+          </TooltipTrigger>
+          <TooltipContent className="dark z-[300]">
+            {remainingSeconds !== null && totalDurationSeconds
+              ? `Session time remaining (${Math.round(totalDurationSeconds / 60)}m limit)`
+              : "Session duration"}
+          </TooltipContent>
+        </Tooltip>
+      )}
 
       {/* Media Warning */}
       {mediaWarning && (
@@ -976,7 +1000,9 @@ export function InstantWebRTCSession({
 
       {/* Screen Sharing Indicator */}
       {isScreenSharing && (
-        <Badge className="absolute top-16 left-1/2 -translate-x-1/2 z-50 px-5 py-2 rounded-full text-sm font-medium text-white shadow-lg bg-blue-500/90 backdrop-blur-sm border border-blue-400/30 gap-2">
+        <Badge
+          className={`absolute ${onTimerUpdate ? "top-4" : "top-16"} left-1/2 -translate-x-1/2 z-50 px-5 py-2 rounded-full text-sm font-medium text-white shadow-lg bg-blue-500/90 backdrop-blur-sm border border-blue-400/30 gap-2`}
+        >
           <MonitorUp className="w-4 h-4" />
           You are sharing your screen
         </Badge>

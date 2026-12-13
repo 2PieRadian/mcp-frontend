@@ -25,7 +25,10 @@ import {
   type PublicInstantMeetingInfo,
 } from "../lib/api";
 import { DeviceSettingsModal } from "../components/DeviceSettingsModal";
-import { InstantWebRTCSession } from "../components/InstantWebRTCSession";
+import {
+  InstantWebRTCSession,
+  type InstantSessionTimer,
+} from "../components/InstantWebRTCSession";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -47,6 +50,16 @@ import {
 } from "@/components/ui/tooltip";
 
 const DISPLAY_NAME_STORAGE_KEY = "mcp:instant:displayName";
+
+function formatSessionTimer(totalSecs: number): string {
+  const hrs = Math.floor(totalSecs / 3600);
+  const mins = Math.floor((totalSecs % 3600) / 60);
+  const secs = totalSecs % 60;
+  if (hrs > 0) {
+    return `${hrs}:${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+  }
+  return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
+}
 
 function getOrCreateParticipantId(roomCode: string): string {
   const key = `mcp:instant:pid:${roomCode}`;
@@ -91,6 +104,9 @@ export default function InstantVideoSession() {
   const [hasJoinedCall, setHasJoinedCall] = useState(false);
   const [roomBlockMessage, setRoomBlockMessage] = useState<string | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [sessionTimer, setSessionTimer] = useState<InstantSessionTimer | null>(
+    null,
+  );
 
   // Pre-meeting media test state
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
@@ -367,83 +383,135 @@ export default function InstantVideoSession() {
 
       {/* Header */}
       <header className="relative z-10 shrink-0 border-b border-white/[0.08] bg-[#181c24]/85 backdrop-blur-xl">
-        <div className="flex items-center gap-2 sm:gap-4 px-3 py-2.5 sm:px-5 sm:py-3.5">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => navigate("/")}
-            className="h-9 rounded-full border-white/10 bg-white/[0.06] px-3 sm:px-3.5 text-stone-200 hover:bg-white/12 hover:text-white"
-          >
-            <ArrowLeft className="w-4 h-4 shrink-0" />
-            <span className="hidden sm:inline">Home</span>
-          </Button>
-
-          {/* MindCurePath Brand Lockup */}
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-[#44666C] to-[#2d4a52] p-1.5 shadow-lg shadow-black/20">
-              <img
-                src="/white-logo.png"
-                alt="MindCurePath"
-                draggable={false}
-                className="h-full w-full object-contain"
-              />
-            </div>
-            <span className="hidden md:inline-block text-sm font-semibold tracking-tight text-white">
-              Mind<span className="text-[#7eb8aa]">Cure</span>Path
-            </span>
-          </div>
-
-          <Separator orientation="vertical" className="hidden md:block h-6 bg-white/10" />
-
-          <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="truncate text-sm font-semibold tracking-tight text-white sm:text-base">
-                  {sessionTitle}
-                </h1>
-                <Badge className="hidden sm:inline-flex border-[#7eb8aa]/30 bg-[#44666C]/25 text-[#a8d4c4] text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5">
-                  {maxParticipants === 2 ? "1:1 Room" : `Up to ${maxParticipants}`}
-                </Badge>
-              </div>
-              <p className="truncate text-xs text-stone-500">
-                MindCurePath Video · Room {roomCode || "—"}
-              </p>
-            </div>
-          </div>
-
-          {meetingInfo?.active && (
+        <div className="flex items-center justify-between gap-2 sm:gap-3 lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:gap-4 px-3 py-2.5 sm:px-5 sm:py-3.5">
+          {/* Left: Home, Brand, Title */}
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-4">
             <Button
               type="button"
               variant="outline"
-              size="sm"
-              onClick={handleCopyLink}
-              className="shrink-0 rounded-xl border-white/10 bg-white/5 text-xs font-medium text-stone-200 hover:bg-white/10 hover:text-white"
+              onClick={() => navigate("/")}
+              className="h-9 shrink-0 rounded-full border-white/10 bg-white/[0.06] px-3 sm:px-3.5 text-stone-200 hover:bg-white/12 hover:text-white"
             >
-              {copiedLink ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-[#7eb8aa]" />
-                  <span className="hidden sm:inline">Copied</span>
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3.5 w-3.5" />
-                  <span className="hidden sm:inline">Copy Link</span>
-                </>
-              )}
+              <ArrowLeft className="w-4 h-4 shrink-0" />
+              <span className="hidden sm:inline">Home</span>
             </Button>
-          )}
 
-          <Badge
-            variant="outline"
-            className="hidden md:inline-flex items-center gap-1.5 rounded-lg border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-normal text-stone-400"
-          >
-            <Shield className="h-3.5 w-3.5 text-[#7eb8aa]/80" />
-            <span>
-              {maxParticipants === 2
-                ? "Private 1:1 session"
-                : `Private room · Max ${maxParticipants}`}
-            </span>
-          </Badge>
+            {/* MindCurePath Brand Lockup */}
+            <div className="flex items-center gap-2 shrink-0">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-[#44666C] to-[#2d4a52] p-1.5 shadow-lg shadow-black/20">
+                <img
+                  src="/white-logo.png"
+                  alt="MindCurePath"
+                  draggable={false}
+                  className="h-full w-full object-contain"
+                />
+              </div>
+              <span className="hidden md:inline-block text-sm font-semibold tracking-tight text-white">
+                Mind<span className="text-[#7eb8aa]">Cure</span>Path
+              </span>
+            </div>
+
+            <Separator
+              orientation="vertical"
+              className="hidden md:block h-6 bg-white/10"
+            />
+
+            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h1 className="truncate text-sm font-semibold tracking-tight text-white sm:text-base">
+                    {sessionTitle}
+                  </h1>
+                  <Badge className="hidden sm:inline-flex border-[#7eb8aa]/30 bg-[#44666C]/25 text-[#a8d4c4] text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5">
+                    {maxParticipants === 2
+                      ? "1:1 Room"
+                      : `Up to ${maxParticipants}`}
+                  </Badge>
+                </div>
+                <p className="truncate text-xs text-stone-500">
+                  MindCurePath Video · Room {roomCode || "—"}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Center: Session Timer */}
+          <div className="shrink-0 lg:justify-self-center">
+            {hasJoinedCall && sessionTimer && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <div
+                    className={`flex items-center gap-1.5 sm:gap-2 rounded-full px-2.5 sm:px-4 py-1 sm:py-1.5 text-xs font-semibold backdrop-blur-md border shadow-lg ${
+                      sessionTimer.remainingSeconds !== null &&
+                      sessionTimer.remainingSeconds <= 60
+                        ? "bg-red-500/30 text-red-200 border-red-500/50"
+                        : sessionTimer.remainingSeconds !== null &&
+                            sessionTimer.remainingSeconds <= 300
+                          ? "bg-amber-500/30 text-amber-200 border-amber-500/50"
+                          : "bg-[#121a24]/90 text-stone-200 border-white/15"
+                    }`}
+                  >
+                    <Clock className="w-3.5 h-3.5 text-[#7eb8aa]" />
+                    <span className="font-mono text-xs sm:text-sm tracking-wide">
+                      {sessionTimer.remainingSeconds !== null
+                        ? formatSessionTimer(sessionTimer.remainingSeconds)
+                        : formatSessionTimer(sessionTimer.elapsedSeconds)}
+                    </span>
+                    {sessionTimer.remainingSeconds !== null &&
+                      sessionTimer.remainingSeconds <= 300 &&
+                      sessionTimer.remainingSeconds > 0 && (
+                        <span className="hidden sm:inline text-[10px] uppercase font-bold text-amber-400 ml-1">
+                          Ending soon
+                        </span>
+                      )}
+                  </div>
+                </TooltipTrigger>
+                <TooltipContent className="dark z-[300]">
+                  {sessionTimer.remainingSeconds !== null &&
+                  sessionTimer.totalDurationSeconds
+                    ? `Session time remaining (${Math.round(sessionTimer.totalDurationSeconds / 60)}m limit)`
+                    : "Session duration"}
+                </TooltipContent>
+              </Tooltip>
+            )}
+          </div>
+
+          {/* Right: Copy Link & Room Privacy */}
+          <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-3">
+            {meetingInfo?.active && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleCopyLink}
+                className="shrink-0 rounded-xl border-white/10 bg-white/5 text-xs font-medium text-stone-200 hover:bg-white/10 hover:text-white"
+              >
+                {copiedLink ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-[#7eb8aa]" />
+                    <span className="hidden sm:inline">Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    <span className="hidden sm:inline">Copy Link</span>
+                  </>
+                )}
+              </Button>
+            )}
+
+            <Badge
+              variant="outline"
+              className="hidden md:inline-flex items-center gap-1.5 rounded-lg border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-normal text-stone-400"
+            >
+              <Shield className="h-3.5 w-3.5 text-[#7eb8aa]/80" />
+              <span>
+                {maxParticipants === 2
+                  ? "Private 1:1 session"
+                  : `Private room · Max ${maxParticipants}`}
+              </span>
+            </Badge>
+          </div>
         </div>
       </header>
 
@@ -529,15 +597,19 @@ export default function InstantVideoSession() {
             initialAudioInput={selectedAudioInput}
             initialAudioOutput={selectedAudioOutput}
             backendUrl={BACKEND_URL}
+            onTimerUpdate={setSessionTimer}
             onLeave={() => {
+              setSessionTimer(null);
               setHasJoinedCall(false);
               void loadMeetingInfo();
             }}
             onRoomFull={(msg) => {
+              setSessionTimer(null);
               setHasJoinedCall(false);
               setRoomBlockMessage(msg);
             }}
             onRoomError={(_reason, msg) => {
+              setSessionTimer(null);
               setHasJoinedCall(false);
               setErrorMessage(msg);
             }}
