@@ -693,7 +693,7 @@ export default function InstantVideoSession() {
                       autoPlay
                       playsInline
                       muted
-                      className="w-full h-full object-cover scale-x-[-1]"
+                      className="w-full h-full object-contain bg-[#11151c] scale-x-[-1]"
                     />
                   ) : (
                     <div className="flex flex-col items-center gap-3 text-slate-300 px-4 text-center">

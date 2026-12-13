@@ -1379,7 +1379,7 @@ export function WebRTCSession({
                   autoPlay
                   playsInline
                   muted
-                  className="w-full h-full object-cover mirror"
+                  className="w-full h-full object-contain bg-[#11151c] mirror"
                   style={{ transform: "scaleX(-1)" }}
                 />
                 {!isVideoEnabled && (
@@ -1414,7 +1414,7 @@ export function WebRTCSession({
                   ref={remoteVideoRef}
                   autoPlay
                   playsInline
-                  className={`w-full h-full object-cover ${!remoteVideoEnabled ? "opacity-0" : "opacity-100"}`}
+                  className={`w-full h-full object-contain bg-[#11151c] ${!remoteVideoEnabled ? "opacity-0" : "opacity-100"}`}
                 />
                 {!remoteVideoEnabled && (
                   <div className="absolute inset-0 flex items-center justify-center bg-[#181d26]">
@@ -1548,7 +1548,7 @@ export function WebRTCSession({
                   autoPlay
                   playsInline
                   muted
-                  className="w-full h-full object-cover mirror"
+                  className="w-full h-full object-contain bg-[#11151c] mirror"
                   style={{ transform: "scaleX(-1)" }}
                 />
                 {!isVideoEnabled && (
@@ -1600,7 +1600,7 @@ export function WebRTCSession({
                   <video
                     autoPlay
                     playsInline
-                    className={`w-full h-full object-cover ${!remoteVideoEnabled ? "opacity-0" : "opacity-100"}`}
+                    className={`w-full h-full object-contain bg-[#11151c] ${!remoteVideoEnabled ? "opacity-0" : "opacity-100"}`}
                     ref={(el) => {
                       if (el && el.srcObject !== remoteStream) {
                         el.srcObject = remoteStream;

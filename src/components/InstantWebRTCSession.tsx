@@ -118,7 +118,7 @@ function TrackVideo({
   track,
   muted = false,
   mirror = false,
-  className = "w-full h-full object-cover",
+  className = "w-full h-full object-contain",
 }: {
   track?: Track;
   muted?: boolean;
@@ -218,7 +218,7 @@ function ParticipantTile({
           track={participant.cameraTrack}
           muted={participant.isLocal}
           mirror={participant.isLocal}
-          className="w-full h-full object-cover"
+          className="w-full h-full object-contain bg-[#11151c]"
         />
       ) : (
         <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-[#181d26] p-3">
@@ -1436,11 +1436,16 @@ export function InstantWebRTCSession({
               <div className="w-full h-full overflow-y-auto p-2.5 sm:p-3.5 pb-20 sm:pb-24">
                 <div
                   className={`grid ${gridColsClass} gap-2.5 sm:gap-3.5 w-full ${
-                    totalCount <= 6 ? "h-full" : "auto-rows-[200px] sm:auto-rows-[230px]"
+                    totalCount <= 6
+                      ? "h-full auto-rows-fr"
+                      : "auto-rows-[200px] sm:auto-rows-[230px]"
                   }`}
                 >
                   {allParticipants.map((p) => (
-                    <div key={p.identity} className="min-h-[180px] h-full">
+                    <div
+                      key={p.identity}
+                      className="min-h-[180px] sm:min-h-0 h-full"
+                    >
                       <ParticipantTile
                         participant={p}
                         isPinned={isTargetPinned(p.identity, "camera")}
@@ -1487,7 +1492,7 @@ export function InstantWebRTCSession({
                     track={localCameraTrack}
                     muted
                     mirror
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain bg-[#11151c]"
                   />
                 ) : (
                   <div className="flex h-full w-full flex-col items-center justify-center bg-[#181d26]/95 gap-1">
