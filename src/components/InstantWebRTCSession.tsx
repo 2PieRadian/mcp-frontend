@@ -1513,64 +1513,66 @@ export function InstantWebRTCSession({
                   </div>
                 )}
 
-                <div
-                  className={`grid flex-1 min-h-0 ${gridColsClass} gap-2.5 sm:gap-3.5 w-full auto-rows-fr`}
-                >
-                  {visibleGridParticipants.map((p) => (
-                    <div key={p.identity} className="min-h-0 h-full">
-                      <ParticipantTile
-                        participant={p}
-                        isPinned={isTargetPinned(p.identity, "camera")}
-                        onTogglePin={() =>
-                          togglePinTarget({
-                            identity: p.identity,
-                            kind: "camera",
-                          })
-                        }
-                        onExpand={() =>
-                          setExpandedTarget({
-                            identity: p.identity,
-                            kind: "camera",
-                          })
-                        }
-                      />
-                    </div>
-                  ))}
-                </div>
+                <div className="relative flex-1 min-h-0 w-full">
+                  <div
+                    className={`grid h-full ${gridColsClass} gap-2.5 sm:gap-3.5 w-full auto-rows-fr`}
+                  >
+                    {visibleGridParticipants.map((p) => (
+                      <div key={p.identity} className="min-h-0 h-full">
+                        <ParticipantTile
+                          participant={p}
+                          isPinned={isTargetPinned(p.identity, "camera")}
+                          onTogglePin={() =>
+                            togglePinTarget({
+                              identity: p.identity,
+                              kind: "camera",
+                            })
+                          }
+                          onExpand={() =>
+                            setExpandedTarget({
+                              identity: p.identity,
+                              kind: "camera",
+                            })
+                          }
+                        />
+                      </div>
+                    ))}
+                  </div>
 
-                {totalGridPages > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setGridPage((prev) =>
-                          Math.max(0, Math.min(prev, totalGridPages - 1) - 1),
-                        )
-                      }
-                      disabled={safeGridPage === 0}
-                      aria-label="Previous page"
-                      className="absolute left-3 top-1/2 -translate-y-1/2 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-white shadow-xl hover:bg-black/85 disabled:opacity-25 disabled:pointer-events-none transition-all"
-                    >
-                      <ChevronLeft className="h-5 w-5" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setGridPage((prev) =>
-                          Math.min(
-                            totalGridPages - 1,
-                            Math.min(prev, totalGridPages - 1) + 1,
-                          ),
-                        )
-                      }
-                      disabled={safeGridPage >= totalGridPages - 1}
-                      aria-label="Next page"
-                      className="absolute right-3 top-1/2 -translate-y-1/2 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-white shadow-xl hover:bg-black/85 disabled:opacity-25 disabled:pointer-events-none transition-all"
-                    >
-                      <ChevronRight className="h-5 w-5" />
-                    </button>
-                  </>
-                )}
+                  {totalGridPages > 1 && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setGridPage((prev) =>
+                            Math.max(0, Math.min(prev, totalGridPages - 1) - 1),
+                          )
+                        }
+                        disabled={safeGridPage === 0}
+                        aria-label="Previous page"
+                        className="absolute left-3 top-1/2 -translate-y-1/2 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-white shadow-xl hover:bg-black/85 disabled:opacity-25 disabled:pointer-events-none transition-all"
+                      >
+                        <ChevronLeft className="h-5 w-5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setGridPage((prev) =>
+                            Math.min(
+                              totalGridPages - 1,
+                              Math.min(prev, totalGridPages - 1) + 1,
+                            ),
+                          )
+                        }
+                        disabled={safeGridPage >= totalGridPages - 1}
+                        aria-label="Next page"
+                        className="absolute right-3 top-1/2 -translate-y-1/2 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-white shadow-xl hover:bg-black/85 disabled:opacity-25 disabled:pointer-events-none transition-all"
+                      >
+                        <ChevronRight className="h-5 w-5" />
+                      </button>
+                    </>
+                  )}
+                </div>
               </div>
             )}
 
