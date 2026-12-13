@@ -17,6 +17,7 @@ import {
   Search,
   Send,
   SlidersHorizontal,
+  Users,
   Video,
   VideoOff,
   WifiOff,
@@ -415,6 +416,7 @@ export function InstantWebRTCSession({
   const [expandedTarget, setExpandedTarget] = useState<StageTarget | null>(null);
   const [gridPage, setGridPage] = useState(0);
   const [participantSearch, setParticipantSearch] = useState("");
+  const [sidebarTab, setSidebarTab] = useState<"chat" | "participants">("chat");
 
   const formatTimer = (totalSecs: number) => {
     const hrs = Math.floor(totalSecs / 3600);
@@ -1186,7 +1188,10 @@ export function InstantWebRTCSession({
       {chatNotification && (
         <Card
           className="absolute bottom-24 left-4 right-4 lg:hidden z-40 bg-[#121a24] border-[#44666C] rounded-xl shadow-2xl cursor-pointer py-0"
-          onClick={() => setShowMobileChat(true)}
+          onClick={() => {
+            setSidebarTab("chat");
+            setShowMobileChat(true);
+          }}
         >
           <CardContent className="p-4 flex items-center justify-between">
             <div className="pr-4">
@@ -1213,8 +1218,7 @@ export function InstantWebRTCSession({
 
       {/* Video Stage (70% desktop) */}
       <div className="relative flex flex-col flex-1 lg:w-[70%] h-full shrink-0 p-2 sm:p-3 lg:p-4">
-        <div className="flex-1 flex items-center justify-center relative w-full h-full min-h-0">
-          <div className="relative bg-[#1a1f28] border border-white/[0.08] rounded-2xl sm:rounded-3xl overflow-hidden w-full h-full shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
+        <div className="relative flex-1 min-h-0 w-full h-full overflow-hidden">
             {spotlightTarget && spotlightParticipant ? (
               /* Spotlight Layout (pinned participant/screen OR active screen share) */
               <div className="flex flex-col h-full w-full p-2 sm:p-3 gap-2.5 pb-20">
@@ -1408,7 +1412,7 @@ export function InstantWebRTCSession({
               </div>
             ) : remoteParticipants.length === 0 ? (
               /* Waiting room view (0 remote participants) */
-              <div className="flex w-full h-full items-center justify-center flex-col gap-4 px-6 text-center text-slate-400 bg-[#181d26]">
+              <div className="flex w-full h-full items-center justify-center flex-col gap-4 px-6 text-center text-slate-400 bg-[#181d26] rounded-2xl sm:rounded-3xl border border-white/[0.08]">
                 <div className="w-16 h-16 rounded-2xl bg-[#44666C]/20 border border-[#7eb8aa]/20 p-3 flex items-center justify-center">
                   <img
                     src="/white-logo.png"
@@ -1469,7 +1473,7 @@ export function InstantWebRTCSession({
               </div>
             ) : (
               /* Multi-participant Paginated Grid (max 4 participants per page) */
-              <div className="relative flex flex-col w-full h-full overflow-hidden p-2.5 sm:p-3.5 pb-20 sm:pb-24">
+              <div className="relative flex flex-col w-full h-full overflow-hidden pb-20 sm:pb-24">
                 {totalGridPages > 1 && (
                   <div className="shrink-0 z-20 mb-2.5 flex justify-center pointer-events-none">
                     <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15 px-2.5 py-1 text-xs font-medium text-white shadow-lg">
@@ -1769,7 +1773,6 @@ export function InstantWebRTCSession({
                 </span>
               </Button>
             </FloatingControlsBar>
-          </div>
         </div>
       </div>
 
@@ -1802,246 +1805,289 @@ export function InstantWebRTCSession({
           </Button>
         </div>
 
-        {/* Participants */}
-        <div className="flex flex-col border-b border-white/[0.08] p-4 shrink-0 bg-[#181c24] max-h-[45%] overflow-y-auto">
-          <div className="flex items-center justify-between mb-2.5">
-            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Participants ({totalCount}/{maxParticipants})
-            </h2>
-            <span className="text-[11px] text-slate-500 truncate max-w-[160px]">
-              {meetingTitle}
-            </span>
+        {/* Tab Switcher */}
+        <div className="p-3 border-b border-white/[0.08] bg-[#181c24] shrink-0">
+          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-white/[0.04] p-1 border border-white/[0.06]">
+            <button
+              type="button"
+              onClick={() => {
+                setSidebarTab("chat");
+                setUnreadCount(0);
+                setChatNotification(null);
+              }}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
+                sidebarTab === "chat"
+                  ? "bg-[#44666C] text-white shadow-sm"
+                  : "text-slate-400 hover:text-white hover:bg-white/[0.04]"
+              }`}
+            >
+              <MessageSquare className="w-3.5 h-3.5" />
+              <span>Chat</span>
+              {unreadCount > 0 && sidebarTab !== "chat" && (
+                <span className="rounded-full bg-[#d93025] px-1.5 py-0.5 text-[10px] font-bold text-white leading-none">
+                  {unreadCount > 9 ? "9+" : unreadCount}
+                </span>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setSidebarTab("participants")}
+              className={`flex items-center justify-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold transition-all ${
+                sidebarTab === "participants"
+                  ? "bg-[#44666C] text-white shadow-sm"
+                  : "text-slate-400 hover:text-white hover:bg-white/[0.04]"
+              }`}
+            >
+              <Users className="w-3.5 h-3.5" />
+              <span>
+                Participants ({totalCount}/{maxParticipants})
+              </span>
+            </button>
           </div>
-          <div className="relative mb-3">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
-            <Input
-              type="text"
-              value={participantSearch}
-              onChange={(e) => setParticipantSearch(e.target.value)}
-              placeholder="Search participants…"
-              aria-label="Search participants"
-              className="h-8.5 w-full rounded-xl bg-white/[0.05] border-white/10 pl-8 pr-8 text-xs text-white placeholder:text-slate-500 focus-visible:border-white/25 select-text"
-            />
-            {participantSearch && (
-              <button
-                type="button"
-                onClick={() => setParticipantSearch("")}
-                aria-label="Clear participant search"
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            )}
-          </div>
-          <div className="flex flex-col gap-2">
-            {filteredParticipants.map((p) => (
-              <div
-                key={`list-${p.identity}`}
-                className={`flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/[0.04] border ${
-                  p.isSpeaking
-                    ? "border-[#7eb8aa]/50"
-                    : "border-white/[0.06]"
-                }`}
-              >
+        </div>
+
+        {/* Participants Tab */}
+        {sidebarTab === "participants" ? (
+          <div className="flex flex-1 min-h-0 flex-col p-4 bg-[#181c24] overflow-y-auto">
+            <div className="flex items-center justify-between mb-2.5">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
+                Participants ({totalCount}/{maxParticipants})
+              </h2>
+              <span className="text-[11px] text-slate-500 truncate max-w-[160px]">
+                {meetingTitle}
+              </span>
+            </div>
+            <div className="relative mb-3">
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
+              <Input
+                type="text"
+                value={participantSearch}
+                onChange={(e) => setParticipantSearch(e.target.value)}
+                placeholder="Search participants…"
+                aria-label="Search participants"
+                className="h-8.5 w-full rounded-xl bg-white/[0.05] border-white/10 pl-8 pr-8 text-xs text-white placeholder:text-slate-500 focus-visible:border-white/25 select-text"
+              />
+              {participantSearch && (
                 <button
                   type="button"
-                  onClick={() => viewParticipantFromList(p)}
-                  title={`View ${p.isLocal ? "your video" : p.name}`}
-                  className="flex items-center gap-3 min-w-0 flex-1 text-left hover:opacity-90 transition-opacity"
+                  onClick={() => setParticipantSearch("")}
+                  aria-label="Clear participant search"
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
                 >
-                  <Avatar className="h-8 w-8 shrink-0">
-                    {p.avatarUrl ? (
-                      <AvatarImage
-                        src={p.avatarUrl}
-                        alt={p.name}
-                        draggable={false}
-                      />
-                    ) : null}
-                    <AvatarFallback
-                      className={`${
-                        p.isLocal ? "bg-[#44666C]" : "bg-[#2d4a52]"
-                      } text-white text-sm font-medium`}
-                    >
-                      {p.name.charAt(0).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium text-white truncate">
-                      {p.name}
-                      {p.isLocal && (
-                        <span className="text-slate-400 text-xs ml-1.5">
-                          (You)
-                        </span>
-                      )}
-                    </p>
-                  </div>
+                  <X className="h-3.5 w-3.5" />
                 </button>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {p.screenTrack && (
+              )}
+            </div>
+            <div className="flex flex-col gap-2">
+              {filteredParticipants.map((p) => (
+                <div
+                  key={`list-${p.identity}`}
+                  className={`flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/[0.04] border ${
+                    p.isSpeaking
+                      ? "border-[#7eb8aa]/50"
+                      : "border-white/[0.06]"
+                  }`}
+                >
+                  <button
+                    type="button"
+                    onClick={() => viewParticipantFromList(p)}
+                    title={`View ${p.isLocal ? "your video" : p.name}`}
+                    className="flex items-center gap-3 min-w-0 flex-1 text-left hover:opacity-90 transition-opacity"
+                  >
+                    <Avatar className="h-8 w-8 shrink-0">
+                      {p.avatarUrl ? (
+                        <AvatarImage
+                          src={p.avatarUrl}
+                          alt={p.name}
+                          draggable={false}
+                        />
+                      ) : null}
+                      <AvatarFallback
+                        className={`${
+                          p.isLocal ? "bg-[#44666C]" : "bg-[#2d4a52]"
+                        } text-white text-sm font-medium`}
+                      >
+                        {p.name.charAt(0).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-white truncate">
+                        {p.name}
+                        {p.isLocal && (
+                          <span className="text-slate-400 text-xs ml-1.5">
+                            (You)
+                          </span>
+                        )}
+                      </p>
+                    </div>
+                  </button>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {p.screenTrack && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          togglePinTarget({
+                            identity: p.identity,
+                            kind: "screen",
+                          })
+                        }
+                        title={
+                          isTargetPinned(p.identity, "screen")
+                            ? "Unpin screen share"
+                            : "Pin screen share"
+                        }
+                        className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
+                          isTargetPinned(p.identity, "screen")
+                            ? "bg-sky-500/80 border-sky-400/50 text-white"
+                            : "bg-white/[0.06] border-white/10 text-slate-300 hover:bg-white/15 hover:text-white"
+                        }`}
+                      >
+                        <MonitorUp className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() =>
                         togglePinTarget({
                           identity: p.identity,
-                          kind: "screen",
+                          kind: "camera",
                         })
                       }
                       title={
-                        isTargetPinned(p.identity, "screen")
-                          ? "Unpin screen share"
-                          : "Pin screen share"
+                        isTargetPinned(p.identity, "camera")
+                          ? "Unpin video"
+                          : "Pin video"
                       }
                       className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
-                        isTargetPinned(p.identity, "screen")
+                        isTargetPinned(p.identity, "camera")
                           ? "bg-sky-500/80 border-sky-400/50 text-white"
                           : "bg-white/[0.06] border-white/10 text-slate-300 hover:bg-white/15 hover:text-white"
                       }`}
                     >
-                      <MonitorUp className="w-3.5 h-3.5" />
+                      {isTargetPinned(p.identity, "camera") ? (
+                        <PinOff className="w-3.5 h-3.5" />
+                      ) : (
+                        <Pin className="w-3.5 h-3.5" />
+                      )}
                     </button>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() =>
-                      togglePinTarget({
-                        identity: p.identity,
-                        kind: "camera",
-                      })
-                    }
-                    title={
-                      isTargetPinned(p.identity, "camera")
-                        ? "Unpin video"
-                        : "Pin video"
-                    }
-                    className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
-                      isTargetPinned(p.identity, "camera")
-                        ? "bg-sky-500/80 border-sky-400/50 text-white"
-                        : "bg-white/[0.06] border-white/10 text-slate-300 hover:bg-white/15 hover:text-white"
-                    }`}
-                  >
-                    {isTargetPinned(p.identity, "camera") ? (
-                      <PinOff className="w-3.5 h-3.5" />
-                    ) : (
-                      <Pin className="w-3.5 h-3.5" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setExpandedTarget({
-                        identity: p.identity,
-                        kind: p.screenTrack ? "screen" : "camera",
-                      })
-                    }
-                    title={
-                      p.screenTrack ? "Expand screen share" : "Expand video"
-                    }
-                    className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] border border-white/10 text-slate-300 hover:bg-white/15 hover:text-white transition-colors"
-                  >
-                    <Maximize2 className="w-3.5 h-3.5" />
-                  </button>
-                  {p.isMicEnabled ? (
-                    <Mic className="w-4 h-4 text-[#7eb8aa]" />
-                  ) : (
-                    <MicOff className="w-4 h-4 text-red-400" />
-                  )}
-                  {p.isCameraEnabled ? (
-                    <Video className="w-4 h-4 text-[#7eb8aa]" />
-                  ) : (
-                    <VideoOff className="w-4 h-4 text-red-400" />
-                  )}
-                </div>
-              </div>
-            ))}
-
-            {filteredParticipants.length === 0 && (
-              <div className="flex items-center justify-between p-3 rounded-2xl border border-dashed border-white/10 text-slate-400 text-xs">
-                <span className="truncate">
-                  No participants matching &ldquo;{participantSearch.trim()}&rdquo;
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setParticipantSearch("")}
-                  className="shrink-0 ml-2 text-[#7eb8aa] font-medium hover:underline"
-                >
-                  Clear
-                </button>
-              </div>
-            )}
-
-            {remoteParticipants.length === 0 && (
-              <div className="flex items-center justify-between p-3 rounded-2xl border border-dashed border-white/10 text-slate-500 text-xs">
-                <span>Waiting for others to join…</span>
-                <Button
-                  type="button"
-                  variant="link"
-                  size="sm"
-                  onClick={copyMeetingLink}
-                  className="h-auto p-0 text-[#7eb8aa] text-xs font-medium"
-                >
-                  {copiedLink ? "Copied" : "Copy link"}
-                </Button>
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Live Chat */}
-        <div className="flex flex-1 flex-col overflow-hidden">
-          <ScrollArea className="flex-1 min-h-0">
-            <div className="p-4 flex flex-col gap-3 select-text min-h-full">
-              {messages.length === 0 ? (
-                <div className="m-auto py-12 text-center text-sm text-slate-500">
-                  No messages yet. Start the conversation!
-                </div>
-              ) : (
-                messages.map((msg, idx) => {
-                  const isMe = msg.senderId === participantId;
-                  return (
-                    <div
-                      key={idx}
-                      className={`flex flex-col ${isMe ? "items-end" : "items-start"} max-w-full`}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedTarget({
+                          identity: p.identity,
+                          kind: p.screenTrack ? "screen" : "camera",
+                        })
+                      }
+                      title={
+                        p.screenTrack ? "Expand screen share" : "Expand video"
+                      }
+                      className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] border border-white/10 text-slate-300 hover:bg-white/15 hover:text-white transition-colors"
                     >
-                      <span className="text-[10px] text-slate-500 mb-0.5 px-1">
-                        {msg.senderName}
-                      </span>
-                      <div
-                        className={`px-3.5 py-2 rounded-2xl max-w-[90%] text-sm break-words ${
-                          isMe
-                            ? "bg-[#44666C] text-white rounded-br-sm"
-                            : "bg-white/[0.08] text-stone-200 rounded-bl-sm"
-                        }`}
-                      >
-                        {msg.text}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-              <div ref={chatEndRef} />
-            </div>
-          </ScrollArea>
+                      <Maximize2 className="w-3.5 h-3.5" />
+                    </button>
+                    {p.isMicEnabled ? (
+                      <Mic className="w-4 h-4 text-[#7eb8aa]" />
+                    ) : (
+                      <MicOff className="w-4 h-4 text-red-400" />
+                    )}
+                    {p.isCameraEnabled ? (
+                      <Video className="w-4 h-4 text-[#7eb8aa]" />
+                    ) : (
+                      <VideoOff className="w-4 h-4 text-red-400" />
+                    )}
+                  </div>
+                </div>
+              ))}
 
-          <div className="p-3 bg-[#181c24] border-t border-white/[0.06] shrink-0">
-            <form onSubmit={sendMessage} className="flex items-end gap-2">
-              <Input
-                type="text"
-                placeholder="Message..."
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                className="w-full h-10 rounded-full bg-white/[0.05] border-white/10 px-4 text-sm text-white placeholder:text-slate-500 focus-visible:border-white/20 focus-visible:bg-white/[0.08] select-text"
-              />
-              <Button
-                type="submit"
-                size="icon"
-                disabled={!chatInput.trim()}
-                className="shrink-0 h-10 w-10 rounded-full bg-[#44666C] text-white hover:bg-[#385960]"
-              >
-                <Send className="w-4 h-4" />
-              </Button>
-            </form>
+              {filteredParticipants.length === 0 && (
+                <div className="flex items-center justify-between p-3 rounded-2xl border border-dashed border-white/10 text-slate-400 text-xs">
+                  <span className="truncate">
+                    No participants matching &ldquo;{participantSearch.trim()}&rdquo;
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setParticipantSearch("")}
+                    className="shrink-0 ml-2 text-[#7eb8aa] font-medium hover:underline"
+                  >
+                    Clear
+                  </button>
+                </div>
+              )}
+
+              {remoteParticipants.length === 0 && (
+                <div className="flex items-center justify-between p-3 rounded-2xl border border-dashed border-white/10 text-slate-500 text-xs">
+                  <span>Waiting for others to join…</span>
+                  <Button
+                    type="button"
+                    variant="link"
+                    size="sm"
+                    onClick={copyMeetingLink}
+                    className="h-auto p-0 text-[#7eb8aa] text-xs font-medium"
+                  >
+                    {copiedLink ? "Copied" : "Copy link"}
+                  </Button>
+                </div>
+              )}
+            </div>
           </div>
-        </div>
+        ) : (
+          /* Live Chat Tab */
+          <div className="flex flex-1 min-h-0 flex-col overflow-hidden">
+            <ScrollArea className="flex-1 min-h-0">
+              <div className="p-4 flex flex-col gap-3 select-text min-h-full">
+                {messages.length === 0 ? (
+                  <div className="m-auto py-12 text-center text-sm text-slate-500">
+                    No messages yet. Start the conversation!
+                  </div>
+                ) : (
+                  messages.map((msg, idx) => {
+                    const isMe = msg.senderId === participantId;
+                    return (
+                      <div
+                        key={idx}
+                        className={`flex flex-col ${isMe ? "items-end" : "items-start"} max-w-full`}
+                      >
+                        <span className="text-[10px] text-slate-500 mb-0.5 px-1">
+                          {msg.senderName}
+                        </span>
+                        <div
+                          className={`px-3.5 py-2 rounded-2xl max-w-[90%] text-sm break-words ${
+                            isMe
+                              ? "bg-[#44666C] text-white rounded-br-sm"
+                              : "bg-white/[0.08] text-stone-200 rounded-bl-sm"
+                          }`}
+                        >
+                          {msg.text}
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+                <div ref={chatEndRef} />
+              </div>
+            </ScrollArea>
+
+            <div className="p-3 bg-[#181c24] border-t border-white/[0.06] shrink-0">
+              <form onSubmit={sendMessage} className="flex items-end gap-2">
+                <Input
+                  type="text"
+                  placeholder="Message..."
+                  value={chatInput}
+                  onChange={(e) => setChatInput(e.target.value)}
+                  className="w-full h-10 rounded-full bg-white/[0.05] border-white/10 px-4 text-sm text-white placeholder:text-slate-500 focus-visible:border-white/20 focus-visible:bg-white/[0.08] select-text"
+                />
+                <Button
+                  type="submit"
+                  size="icon"
+                  disabled={!chatInput.trim()}
+                  className="shrink-0 h-10 w-10 rounded-full bg-[#44666C] text-white hover:bg-[#385960]"
+                >
+                  <Send className="w-4 h-4" />
+                </Button>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Expanded Fullscreen View */}
