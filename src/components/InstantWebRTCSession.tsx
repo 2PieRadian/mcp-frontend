@@ -115,6 +115,7 @@ function TrackVideo({
     const el = videoRef.current;
     if (!el || !track) return;
     track.attach(el);
+    void el.play().catch(() => {});
     return () => {
       track.detach(el);
     };
@@ -275,6 +276,8 @@ export function InstantWebRTCSession({
   const [isVideoEnabled, setIsVideoEnabled] = useState(initialVideoEnabled);
   const [isAudioEnabled, setIsAudioEnabled] = useState(initialAudioEnabled);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [isTogglingScreenShare, setIsTogglingScreenShare] = useState(false);
+  const isTogglingScreenShareRef = useRef(false);
 
   const [showSettings, setShowSettings] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
@@ -379,6 +382,13 @@ export function InstantWebRTCSession({
       return () => clearTimeout(t);
     }
   }, [toastMessage]);
+
+  useEffect(() => {
+    if (mediaWarning) {
+      const t = setTimeout(() => setMediaWarning(null), 5000);
+      return () => clearTimeout(t);
+    }
+  }, [mediaWarning]);
 
   useEffect(() => {
     if (showMobileChat) {
@@ -589,12 +599,15 @@ export function InstantWebRTCSession({
           });
           syncParticipantsFromRoom(room);
         })
+        .on(RoomEvent.TrackPublished, handleSync)
+        .on(RoomEvent.TrackUnpublished, handleSync)
         .on(RoomEvent.TrackSubscribed, handleSync)
         .on(RoomEvent.TrackUnsubscribed, handleSync)
         .on(RoomEvent.TrackMuted, handleSync)
         .on(RoomEvent.TrackUnmuted, handleSync)
         .on(RoomEvent.LocalTrackPublished, handleSync)
         .on(RoomEvent.LocalTrackUnpublished, handleSync)
+        .on(RoomEvent.LocalTrackSubscribed, handleSync)
         .on(RoomEvent.ParticipantMetadataChanged, handleSync)
         .on(RoomEvent.ParticipantNameChanged, handleSync)
         .on(RoomEvent.ActiveSpeakersChanged, handleSync)
@@ -733,13 +746,64 @@ export function InstantWebRTCSession({
 
   const toggleScreenShare = async () => {
     const room = roomRef.current;
-    if (!room) return;
+    if (!room || isTogglingScreenShareRef.current) return;
+
     const next = !isScreenSharing;
+    if (next && room.state !== ConnectionState.Connected) {
+      setMediaWarning(
+        "Still connecting to the video room. Try sharing your screen once connected.",
+      );
+      return;
+    }
+
+    if (next && !navigator.mediaDevices?.getDisplayMedia) {
+      setMediaWarning("Screen sharing is not supported in this browser.");
+      return;
+    }
+
+    isTogglingScreenShareRef.current = true;
+    setIsTogglingScreenShare(true);
+    setMediaWarning(null);
+
     try {
-      await room.localParticipant.setScreenShareEnabled(next, { audio: true });
+      if (!next) {
+        await room.localParticipant.setScreenShareEnabled(false);
+      } else {
+        try {
+          await room.localParticipant.setScreenShareEnabled(true, {
+            audio: true,
+          });
+        } catch (err) {
+          const errName = err instanceof Error ? err.name : "";
+          // Retry video-only if screen audio capture fails or is unsupported;
+          // don't reopen the browser picker if the user explicitly cancelled/denied.
+          if (errName === "AbortError" || errName === "NotAllowedError") {
+            throw err;
+          }
+          await room.localParticipant.setScreenShareEnabled(true, {
+            audio: false,
+          });
+        }
+      }
       syncParticipantsFromRoom(room);
     } catch (err) {
       console.error("Error toggling screen share:", err);
+      const errName = err instanceof Error ? err.name : "";
+      if (errName === "NotAllowedError") {
+        setMediaWarning(
+          "Screen sharing permission was denied or blocked by your browser/system.",
+        );
+      } else if (errName !== "AbortError") {
+        setMediaWarning(
+          err instanceof Error && err.message
+            ? `Screen sharing failed: ${err.message}`
+            : "Unable to start screen sharing.",
+        );
+      }
+      syncParticipantsFromRoom(room);
+    } finally {
+      isTogglingScreenShareRef.current = false;
+      setIsTogglingScreenShare(false);
     }
   };
 
@@ -1137,6 +1201,7 @@ export function InstantWebRTCSession({
                     size="icon"
                     variant="ghost"
                     onClick={() => void toggleScreenShare()}
+                    disabled={isTogglingScreenShare}
                     aria-label={
                       isScreenSharing ? "Stop Screen Share" : "Share Screen"
                     }

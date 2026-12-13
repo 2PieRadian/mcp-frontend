@@ -98,6 +98,11 @@ export function WebRTCSession({
     useState<MediaStream | null>(null);
   const screenSenderRef = useRef<RTCRtpSender | null>(null);
   const localScreenStreamRef = useRef<MediaStream | null>(null);
+  const isScreenSharingRef = useRef(false);
+  const isTogglingScreenShareRef = useRef(false);
+  const socketRef = useRef<Socket | null>(null);
+  const remoteStreamRef = useRef<MediaStream | null>(null);
+  const remoteScreenStreamIdRef = useRef<string | null>(null);
 
   const [toastMessage, setToastMessage] = useState<{
     message: string;
@@ -468,6 +473,7 @@ export function WebRTCSession({
 
         // Initialize Socket
         currentSocket = io(backendUrl, { transports: ["websocket"] });
+        socketRef.current = currentSocket;
         setSocket(currentSocket);
 
         // Fetch dynamic TURN/STUN ICE servers (Cloudflare TURN)
@@ -482,10 +488,33 @@ export function WebRTCSession({
         });
 
         currentPc.ontrack = (event) => {
-          const stream = event.streams[0];
           const track = event.track;
+          const stream = event.streams[0] ?? new MediaStream([track]);
+          const isKnownScreenStream = Boolean(
+            remoteScreenStreamIdRef.current &&
+              stream.id === remoteScreenStreamIdRef.current,
+          );
+          const isDifferentFromCamera = Boolean(
+            remoteStreamRef.current && remoteStreamRef.current.id !== stream.id,
+          );
 
-          // Listen for mute/unmute on remote tracks so participant icons update
+          if (isKnownScreenStream || isDifferentFromCamera) {
+            setRemoteScreenStream(stream);
+            const clearIfEmpty = () => {
+              setRemoteScreenStream((curr) =>
+                curr && curr.id === stream.id ? null : curr,
+              );
+            };
+            track.addEventListener("ended", clearIfEmpty);
+            stream.addEventListener("removetrack", () => {
+              if (stream.getVideoTracks().length === 0) {
+                clearIfEmpty();
+              }
+            });
+            return;
+          }
+
+          // Listen for mute/unmute on remote camera/mic tracks so participant icons update
           // even if the socket "peer-toggled-media" event is missed.
           if (track.kind === "video") {
             track.addEventListener("mute", () => setRemoteVideoEnabled(false));
@@ -495,16 +524,8 @@ export function WebRTCSession({
             track.addEventListener("unmute", () => setRemoteAudioEnabled(true));
           }
 
-          // Simple heuristic: if remoteStream is already set and has a different ID, it's the screen stream.
-          // Alternatively, we handle stream IDs via socket below.
-          setRemoteStream((prev) => {
-            if (!prev) return stream;
-            if (prev.id !== stream.id) {
-              setRemoteScreenStream(stream);
-              return prev;
-            }
-            return stream;
-          });
+          remoteStreamRef.current = stream;
+          setRemoteStream(stream);
         };
 
         currentPc.onicecandidate = (event) => {
@@ -552,6 +573,13 @@ export function WebRTCSession({
           }
           // A new user joined, we are the initiator so we create the offer
           try {
+            if (localScreenStreamRef.current) {
+              currentSocket?.emit("screen-share-started", {
+                roomId: appointmentId,
+                userId,
+                streamId: localScreenStreamRef.current.id,
+              });
+            }
             const offer = await currentPc!.createOffer();
             await currentPc!.setLocalDescription(offer);
             currentSocket?.emit("webrtc-offer", {
@@ -652,13 +680,18 @@ export function WebRTCSession({
         );
 
         currentSocket.on("screen-share-stopped", () => {
+          remoteScreenStreamIdRef.current = null;
           setRemoteScreenStream(null);
         });
 
-        currentSocket.on("screen-share-started", () => {
-          // If we already received the stream in ontrack, we can map it if we kept a list,
-          // but for now relying on the ontrack heuristic + this event is okay.
-        });
+        currentSocket.on(
+          "screen-share-started",
+          (data?: { streamId?: string }) => {
+            if (data?.streamId) {
+              remoteScreenStreamIdRef.current = data.streamId;
+            }
+          },
+        );
 
         currentSocket.on(
           "chat-message",
@@ -686,6 +719,8 @@ export function WebRTCSession({
 
         currentSocket.on("user-left", () => {
           setToastMessage({ message: "A user left the call", type: "leave" });
+          remoteStreamRef.current = null;
+          remoteScreenStreamIdRef.current = null;
           setRemoteStream(null);
           setRemoteScreenStream(null);
           setRemoteVideoEnabled(true);
@@ -746,6 +781,16 @@ export function WebRTCSession({
     return () => {
       void stopAndUploadRecording();
       currentStream?.getTracks().forEach((track) => track.stop());
+      if (localScreenStreamRef.current) {
+        localScreenStreamRef.current
+          .getTracks()
+          .forEach((track) => track.stop());
+        localScreenStreamRef.current = null;
+      }
+      isScreenSharingRef.current = false;
+      remoteStreamRef.current = null;
+      remoteScreenStreamIdRef.current = null;
+      socketRef.current = null;
       currentPc?.close();
       currentSocket?.disconnect();
       if (
@@ -763,12 +808,12 @@ export function WebRTCSession({
     selectedVideoInput,
   ]); // Note: re-running on device change is handled separately below
 
-  // Apply remote stream
+  // Apply remote stream (re-runs when remoteScreenStream clears and remoteVideoRef remounts)
   useEffect(() => {
     if (remoteVideoRef.current && remoteStream) {
       remoteVideoRef.current.srcObject = remoteStream;
     }
-  }, [remoteStream]);
+  }, [remoteStream, remoteScreenStream]);
 
   // Set audio output
   useEffect(() => {
@@ -782,7 +827,7 @@ export function WebRTCSession({
         });
       }
     }
-  }, [selectedAudioOutput, remoteStream]);
+  }, [selectedAudioOutput, remoteStream, remoteScreenStream]);
 
   // Handle Device Change
   const handleDeviceChange = async (
@@ -885,63 +930,108 @@ export function WebRTCSession({
     }
   };
 
+  const stopScreenShare = async () => {
+    const pc = peerConnectionRef.current;
+    const activeSocket = socketRef.current;
+
+    if (screenSenderRef.current && pc) {
+      try {
+        pc.removeTrack(screenSenderRef.current);
+      } catch (err) {
+        console.warn("Failed to remove screen sender:", err);
+      }
+      screenSenderRef.current = null;
+    }
+    if (localScreenStreamRef.current) {
+      localScreenStreamRef.current
+        .getTracks()
+        .forEach((track) => track.stop());
+      localScreenStreamRef.current = null;
+    }
+
+    isScreenSharingRef.current = false;
+    setIsScreenSharing(false);
+    activeSocket?.emit("screen-share-stopped", { roomId: appointmentId, userId });
+
+    if (pc && pc.signalingState === "stable") {
+      try {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        activeSocket?.emit("webrtc-offer", { roomId: appointmentId, offer });
+      } catch (err) {
+        console.error("Error renegotiating after stopping screen share:", err);
+      }
+    }
+  };
+
   const toggleScreenShare = async () => {
-    if (!peerConnectionRef.current) return;
+    const pc = peerConnectionRef.current;
+    if (!pc || isTogglingScreenShareRef.current) return;
 
+    isTogglingScreenShareRef.current = true;
     try {
-      if (isScreenSharing) {
-        // Stop screen share and revert to camera-only
-        if (screenSenderRef.current && peerConnectionRef.current) {
-          peerConnectionRef.current.removeTrack(screenSenderRef.current);
-          screenSenderRef.current = null;
-        }
-        if (localScreenStreamRef.current) {
-          localScreenStreamRef.current
-            .getTracks()
-            .forEach((track) => track.stop());
-          localScreenStreamRef.current = null;
-        }
+      if (isScreenSharingRef.current) {
+        await stopScreenShare();
+        return;
+      }
 
-        setIsScreenSharing(false);
-        socket?.emit("screen-share-stopped", { roomId: appointmentId, userId });
-
-        // Renegotiate
-        const offer = await peerConnectionRef.current.createOffer();
-        await peerConnectionRef.current.setLocalDescription(offer);
-        socket?.emit("webrtc-offer", { roomId: appointmentId, offer });
-      } else {
-        // Start screen share
-        const screenStream = await navigator.mediaDevices.getDisplayMedia({
-          video: true,
+      if (!navigator.mediaDevices?.getDisplayMedia) {
+        setToastMessage({
+          message: "Screen sharing is not supported in this browser.",
+          type: "leave",
         });
-        const screenTrack = screenStream.getVideoTracks()[0];
-        localScreenStreamRef.current = screenStream;
+        return;
+      }
 
-        screenTrack.onended = () => {
-          toggleScreenShare();
-        };
+      const screenStream = await navigator.mediaDevices.getDisplayMedia({
+        video: true,
+        audio: false,
+      });
+      const screenTrack = screenStream.getVideoTracks()[0];
+      if (!screenTrack) {
+        screenStream.getTracks().forEach((track) => track.stop());
+        return;
+      }
 
-        // Add the screen track as a separate stream
-        const sender = peerConnectionRef.current.addTrack(
-          screenTrack,
-          screenStream,
-        );
-        screenSenderRef.current = sender;
+      localScreenStreamRef.current = screenStream;
+      screenTrack.onended = () => {
+        void stopScreenShare();
+      };
 
-        setIsScreenSharing(true);
-        socket?.emit("screen-share-started", {
-          roomId: appointmentId,
-          userId,
-          streamId: screenStream.id,
-        });
+      const sender = pc.addTrack(screenTrack, screenStream);
+      screenSenderRef.current = sender;
 
-        // Renegotiate
-        const offer = await peerConnectionRef.current.createOffer();
-        await peerConnectionRef.current.setLocalDescription(offer);
-        socket?.emit("webrtc-offer", { roomId: appointmentId, offer });
+      isScreenSharingRef.current = true;
+      setIsScreenSharing(true);
+
+      const activeSocket = socketRef.current;
+      activeSocket?.emit("screen-share-started", {
+        roomId: appointmentId,
+        userId,
+        streamId: screenStream.id,
+      });
+
+      if (pc.signalingState === "stable") {
+        const offer = await pc.createOffer();
+        await pc.setLocalDescription(offer);
+        activeSocket?.emit("webrtc-offer", { roomId: appointmentId, offer });
       }
     } catch (e) {
       console.error("Error toggling screen share:", e);
+      const errName = e instanceof Error ? e.name : "";
+      if (errName === "NotAllowedError") {
+        setToastMessage({
+          message: "Screen sharing permission was denied.",
+          type: "leave",
+        });
+      } else if (errName !== "AbortError") {
+        setToastMessage({
+          message: "Unable to start screen sharing.",
+          type: "leave",
+        });
+      }
+    } finally {
+      isTogglingScreenShareRef.current = false;
     }
   };
 
@@ -1275,8 +1365,8 @@ export function WebRTCSession({
                 autoPlay
                 playsInline
                 muted
-                className={`w-full h-full object-cover ${isScreenSharing ? "" : "mirror"}`}
-                style={{ transform: isScreenSharing ? "none" : "scaleX(-1)" }}
+                className="w-full h-full object-cover mirror"
+                style={{ transform: "scaleX(-1)" }}
               />
               {!isVideoEnabled && (
                 <div className="absolute inset-0 flex items-center justify-center bg-[#181d26]/95">
