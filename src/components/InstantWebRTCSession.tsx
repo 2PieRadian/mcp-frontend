@@ -30,6 +30,7 @@ import {
 } from "livekit-client";
 import { io, Socket } from "socket.io-client";
 import { DeviceSettingsModal } from "./DeviceSettingsModal";
+import { FloatingControlsBar } from "./FloatingControlsBar";
 import { getInstantMeetingToken } from "../lib/api";
 import {
   AlertDialog,
@@ -1539,7 +1540,7 @@ export function InstantWebRTCSession({
             )}
 
             {/* Floating Glass Pill Controls Bar */}
-            <div className="absolute bottom-3.5 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 sm:gap-2 rounded-full bg-[#141820]/60 p-1.5 sm:p-2 shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-2xl border border-white/15 max-w-[calc(100%-1.5rem)] justify-center overflow-x-auto whitespace-nowrap">
+            <FloatingControlsBar>
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -1666,7 +1667,7 @@ export function InstantWebRTCSession({
                   Leave
                 </span>
               </Button>
-            </div>
+            </FloatingControlsBar>
           </div>
         </div>
       </div>
