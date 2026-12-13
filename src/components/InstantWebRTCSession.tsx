@@ -1904,7 +1904,7 @@ export function InstantWebRTCSession({
 
       {/* Expanded Fullscreen View */}
       {expandedTarget && expandedParticipant && (
-        <div className="fixed inset-0 z-[220] flex flex-col bg-[#0d1117]">
+        <div className="absolute inset-0 z-[120] flex flex-col bg-[#0d1117]">
           {/* Top Bar */}
           <div className="absolute top-4 left-4 right-4 z-20 flex items-center justify-between gap-3 pointer-events-none">
             <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-black/65 backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-xs sm:text-sm font-medium text-white shadow-lg">
