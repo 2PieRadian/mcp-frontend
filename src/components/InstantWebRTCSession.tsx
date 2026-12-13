@@ -1470,9 +1470,9 @@ export function InstantWebRTCSession({
               </div>
             ) : (
               /* Multi-participant Paginated Grid (max 4 participants per page) */
-              <div className="relative w-full h-full overflow-y-auto p-2.5 sm:p-3.5 pb-20 sm:pb-24">
+              <div className="relative flex flex-col w-full h-full overflow-hidden p-2.5 sm:p-3.5 pb-20 sm:pb-24">
                 {totalGridPages > 1 && (
-                  <div className="sticky top-0 z-20 mb-2.5 flex justify-center pointer-events-none">
+                  <div className="shrink-0 z-20 mb-2.5 flex justify-center pointer-events-none">
                     <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15 px-2.5 py-1 text-xs font-medium text-white shadow-lg">
                       <button
                         type="button"
@@ -1511,17 +1511,10 @@ export function InstantWebRTCSession({
                 )}
 
                 <div
-                  className={`grid ${gridColsClass} gap-2.5 sm:gap-3.5 w-full ${
-                    totalGridPages > 1
-                      ? "h-[calc(100%-2.5rem)] auto-rows-fr"
-                      : "h-full auto-rows-fr"
-                  }`}
+                  className={`grid flex-1 min-h-0 ${gridColsClass} gap-2.5 sm:gap-3.5 w-full auto-rows-fr`}
                 >
                   {visibleGridParticipants.map((p) => (
-                    <div
-                      key={p.identity}
-                      className="min-h-[180px] sm:min-h-0 h-full"
-                    >
+                    <div key={p.identity} className="min-h-0 h-full">
                       <ParticipantTile
                         participant={p}
                         isPinned={isTargetPinned(p.identity, "camera")}
