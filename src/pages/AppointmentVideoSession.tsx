@@ -25,6 +25,7 @@ import {
 import { getAppointmentStatusLabel } from "../lib/statusLabels";
 import { WebRTCSession } from "../components/WebRTCSession";
 import { PreMeetingTestScreen } from "../components/PreMeetingTestScreen";
+import { useLeaveMeetingGuard } from "../hooks/useLeaveMeetingGuard";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertDialog,
@@ -62,9 +63,20 @@ export default function AppointmentVideoSession() {
   const [terminalBanner] = useState<AppointmentStatus | null>(null);
   const [hasJoinedCall, setHasJoinedCall] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
+  const [pendingLeaveAction, setPendingLeaveAction] = useState<
+    "route" | "back"
+  >("route");
 
   const dashboardPath =
     user?.role === "EXPERT" ? "/dashboard/expert" : "/dashboard";
+
+  const { confirmLeave } = useLeaveMeetingGuard({
+    isActive: hasJoinedCall,
+    onAttemptBack: () => {
+      setPendingLeaveAction("back");
+      setShowLeaveConfirm(true);
+    },
+  });
 
   useEffect(() => {
     if (
@@ -241,7 +253,14 @@ export default function AppointmentVideoSession() {
           <Button
             type="button"
             variant="outline"
-            onClick={() => setShowLeaveConfirm(true)}
+            onClick={() => {
+              if (hasJoinedCall) {
+                setPendingLeaveAction("route");
+                setShowLeaveConfirm(true);
+              } else {
+                navigate(dashboardPath);
+              }
+            }}
             className="h-9 rounded-full border-white/10 bg-white/[0.06] px-3 sm:px-3.5 text-stone-200 hover:bg-white/12 hover:text-white"
           >
             <ArrowLeft className="w-4 h-4 shrink-0" />
@@ -472,7 +491,9 @@ export default function AppointmentVideoSession() {
             <AlertDialogAction
               onClick={() => {
                 setShowLeaveConfirm(false);
-                navigate(dashboardPath);
+                confirmLeave(pendingLeaveAction, () =>
+                  navigate(dashboardPath, { replace: true }),
+                );
               }}
               className="flex-1 rounded-xl bg-red-500 text-white hover:bg-red-600"
             >

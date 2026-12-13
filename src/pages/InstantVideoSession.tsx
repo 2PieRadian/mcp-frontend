@@ -7,6 +7,7 @@ import {
   Check,
   Clock,
   Copy,
+  LogOut,
   Mic,
   MicOff,
   RefreshCw,
@@ -29,7 +30,18 @@ import {
   InstantWebRTCSession,
   type InstantSessionTimer,
 } from "../components/InstantWebRTCSession";
+import { useLeaveMeetingGuard } from "../hooks/useLeaveMeetingGuard";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -107,6 +119,14 @@ export default function InstantVideoSession() {
   const [sessionTimer, setSessionTimer] = useState<InstantSessionTimer | null>(
     null,
   );
+  const [leavePromptAction, setLeavePromptAction] = useState<
+    "home" | "back" | null
+  >(null);
+
+  const { confirmLeave } = useLeaveMeetingGuard({
+    isActive: hasJoinedCall,
+    onAttemptBack: () => setLeavePromptAction("back"),
+  });
 
   // Pre-meeting media test state
   const [localStream, setLocalStream] = useState<MediaStream | null>(null);
@@ -389,7 +409,13 @@ export default function InstantVideoSession() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => navigate("/")}
+              onClick={() => {
+                if (hasJoinedCall) {
+                  setLeavePromptAction("home");
+                } else {
+                  navigate("/");
+                }
+              }}
               className="h-9 shrink-0 rounded-full border-white/10 bg-white/[0.06] px-3 sm:px-3.5 text-stone-200 hover:bg-white/12 hover:text-white"
             >
               <ArrowLeft className="w-4 h-4 shrink-0" />
@@ -927,6 +953,48 @@ export default function InstantVideoSession() {
           selectedAudioOutput={selectedAudioOutput}
         />
       )}
+
+      {/* Leave Confirmation Modal (Home / Browser Back while in meeting) */}
+      <AlertDialog
+        open={Boolean(leavePromptAction)}
+        onOpenChange={(open) => {
+          if (!open) setLeavePromptAction(null);
+        }}
+      >
+        <AlertDialogContent className="dark z-[350] max-w-sm rounded-2xl border-white/10 bg-[#0c1219] p-6 text-white">
+          <AlertDialogHeader className="items-center text-center sm:place-items-center sm:text-center">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-500/15 ring-1 ring-red-500/30 mb-1">
+              <LogOut className="h-6 w-6 text-red-400" />
+            </div>
+            <AlertDialogTitle className="text-lg font-semibold text-white">
+              Leave Meeting?
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-sm text-stone-400 leading-relaxed">
+              Are you sure you want to leave this video session? You can rejoin
+              using the same link while it remains active.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="bg-transparent border-t-0 mx-0 mb-0 p-0 pt-2 sm:flex-row gap-3">
+            <AlertDialogCancel className="flex-1 rounded-xl border-white/10 bg-white/5 text-stone-200 hover:bg-white/10 hover:text-white">
+              Stay
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const action = leavePromptAction;
+                setLeavePromptAction(null);
+                setSessionTimer(null);
+                setHasJoinedCall(false);
+                confirmLeave(action === "back" ? "back" : "route", () =>
+                  navigate("/", { replace: true }),
+                );
+              }}
+              className="flex-1 rounded-xl bg-red-500 text-white hover:bg-red-600"
+            >
+              Leave Meeting
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
