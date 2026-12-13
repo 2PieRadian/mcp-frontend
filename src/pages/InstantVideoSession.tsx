@@ -329,7 +329,7 @@ export default function InstantVideoSession() {
     if (e) e.preventDefault();
     const cleaned = displayName.trim();
     if (!cleaned) {
-      setNameError("Please enter your name to join the 1:1 session.");
+      setNameError("Please enter your name to join the video session.");
       return;
     }
     setNameError(null);
@@ -352,7 +352,10 @@ export default function InstantVideoSession() {
     }
   };
 
-  const sessionTitle = meetingInfo?.meeting?.title || "1:1 Video Session";
+  const sessionTitle = meetingInfo?.meeting?.title || "Video Session";
+  const maxParticipants =
+    meetingInfo?.maxParticipants ?? meetingInfo?.meeting?.maxParticipants ?? 10;
+  const currentParticipantCount = meetingInfo?.participantCount ?? 0;
 
   return (
     <div className="dark fixed inset-0 z-40 flex flex-col overflow-hidden bg-[#14181f] text-white select-none">
@@ -399,7 +402,7 @@ export default function InstantVideoSession() {
                   {sessionTitle}
                 </h1>
                 <Badge className="hidden sm:inline-flex border-[#7eb8aa]/30 bg-[#44666C]/25 text-[#a8d4c4] text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5">
-                  1:1 Room
+                  {maxParticipants === 2 ? "1:1 Room" : `Up to ${maxParticipants}`}
                 </Badge>
               </div>
               <p className="truncate text-xs text-stone-500">
@@ -435,7 +438,11 @@ export default function InstantVideoSession() {
             className="hidden md:inline-flex items-center gap-1.5 rounded-lg border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] font-normal text-stone-400"
           >
             <Shield className="h-3.5 w-3.5 text-[#7eb8aa]/80" />
-            <span>Private 1:1 session</span>
+            <span>
+              {maxParticipants === 2
+                ? "Private 1:1 session"
+                : `Private room · Max ${maxParticipants}`}
+            </span>
           </Badge>
         </div>
       </header>
@@ -468,7 +475,7 @@ export default function InstantVideoSession() {
                 <div className="space-y-2">
                   <h2 className="text-xl font-semibold text-white">
                     {roomBlockMessage || meetingInfo?.isFull
-                      ? "Session Is Full (2/2)"
+                      ? `Session Is Full (${currentParticipantCount || maxParticipants}/${maxParticipants})`
                       : meetingInfo?.reason === "ENDED"
                         ? "Session Ended"
                         : meetingInfo?.reason === "EXPIRED"
@@ -478,7 +485,7 @@ export default function InstantVideoSession() {
                   <p className="text-sm text-stone-400 leading-relaxed">
                     {roomBlockMessage ||
                       (meetingInfo?.isFull
-                        ? "This 1:1 video session already has 2 participants connected."
+                        ? `This video session has reached its limit of ${maxParticipants} participants.`
                         : errorMessage ||
                           meetingInfo?.message ||
                           "This meeting link is invalid or no longer active.")}
@@ -512,6 +519,7 @@ export default function InstantVideoSession() {
           <InstantWebRTCSession
             roomCode={roomCode}
             meetingTitle={sessionTitle}
+            maxParticipants={maxParticipants}
             participantId={participantId}
             localParticipantName={displayName.trim() || "Guest"}
             localParticipantImage={getAvatarUrl(user?.avatarUrl)}
@@ -545,7 +553,11 @@ export default function InstantVideoSession() {
                     <div className="flex flex-wrap items-center gap-2">
                       <Badge className="bg-[#44666C]/30 border-[#7eb8aa]/25 text-[#a8d4c4] hover:bg-[#44666C]/40 rounded-full px-3 py-1 gap-1.5 text-[11px]">
                         <Video className="w-3.5 h-3.5" />
-                        <span>1:1 Private Video Session</span>
+                        <span>
+                          {maxParticipants === 2
+                            ? "1:1 Private Video Session"
+                            : `Private Video Session (Up to ${maxParticipants})`}
+                        </span>
                       </Badge>
                       <div className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] px-2.5 py-1 text-[11px] font-medium text-stone-200">
                         <img
@@ -563,7 +575,7 @@ export default function InstantVideoSession() {
                       {sessionTitle}
                     </h2>
                     <p className="text-xs sm:text-sm text-slate-300 max-w-2xl">
-                      Enter your name, check your camera and microphone, and join the 1:1 call. No account sign-in is required.
+                      Enter your name, check your camera and microphone, and join the call. No account sign-in is required.
                     </p>
                   </div>
 
@@ -571,9 +583,9 @@ export default function InstantVideoSession() {
                     <div className="flex items-center gap-2 text-xs text-slate-300 font-medium">
                       <Users className="h-3.5 w-3.5 text-[#7eb8aa]" />
                       <span>
-                        {meetingInfo.participantCount === 1
-                          ? "1 person is already in the room"
-                          : "Room is ready (0/2 joined)"}
+                        {currentParticipantCount > 0
+                          ? `${currentParticipantCount} ${currentParticipantCount === 1 ? "person" : "people"} in the room (${currentParticipantCount}/${maxParticipants})`
+                          : `Room is ready (0/${maxParticipants} joined)`}
                       </span>
                     </div>
                     <div className="flex items-center gap-2 text-xs text-slate-400">
@@ -734,7 +746,7 @@ export default function InstantVideoSession() {
                         className="mt-1 w-full h-11 rounded-full bg-[#44666C] hover:bg-[#385960] text-sm font-semibold text-white shadow-lg shadow-[#44666C]/25 transition-all"
                       >
                         <Video className="h-4 w-4" />
-                        <span>Join 1:1 Video Call</span>
+                        <span>Join Video Call</span>
                       </Button>
                     </form>
                   </CardContent>

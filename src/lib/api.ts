@@ -2544,15 +2544,56 @@ export interface PublicInstantMeetingInfo {
   participantCount?: number;
   maxParticipants?: number;
   isFull?: boolean;
+  livekitEnabled?: boolean;
   meeting?: {
     roomCode: string;
     title: string;
     status: "ACTIVE" | "ENDED";
+    maxParticipants?: number;
     durationMinutes: number | null;
     expiresAt: string | null;
     endedAt: string | null;
     createdAt: string;
   };
+}
+
+export interface InstantMeetingTokenResponse {
+  token: string;
+  url: string;
+  roomCode: string;
+  maxParticipants: number;
+}
+
+export async function getInstantMeetingToken(
+  roomCode: string,
+  payload: {
+    participantId: string;
+    name: string;
+    avatarUrl?: string | null;
+  },
+  backendUrl = BACKEND_URL,
+): Promise<InstantMeetingTokenResponse> {
+  const res = await fetch(
+    `${backendUrl}/api/v1/instant-meetings/public/${encodeURIComponent(roomCode)}/token`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(payload),
+    },
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const err = new Error(
+      data?.message || "Failed to join video session",
+    ) as Error & { status?: number; reason?: string };
+    err.status = res.status;
+    err.reason = data?.reason;
+    throw err;
+  }
+  return data as InstantMeetingTokenResponse;
 }
 
 export async function getInstantMeetingInfo(

@@ -12,12 +12,21 @@ import {
   SlidersHorizontal,
   Video,
   VideoOff,
+  WifiOff,
   X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ConnectionState,
+  DisconnectReason,
+  RemoteParticipant,
+  Room,
+  RoomEvent,
+  Track,
+} from "livekit-client";
 import { io, Socket } from "socket.io-client";
 import { DeviceSettingsModal } from "./DeviceSettingsModal";
-import { getInstantMeetingTurnCredentials } from "../lib/api";
+import { getInstantMeetingToken } from "../lib/api";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -48,17 +57,24 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 
-interface InstantPeerInfo {
-  participantId: string;
+interface ParticipantViewModel {
+  identity: string;
   name: string;
   avatarUrl?: string | null;
-  cameraOn: boolean;
-  micOn: boolean;
+  isLocal: boolean;
+  isCameraEnabled: boolean;
+  isMicEnabled: boolean;
+  isSpeaking: boolean;
+  cameraTrack?: Track;
+  screenTrack?: Track;
+  audioTrack?: Track;
+  screenAudioTrack?: Track;
 }
 
 interface InstantWebRTCSessionProps {
   roomCode: string;
   meetingTitle: string;
+  maxParticipants?: number;
   participantId: string;
   localParticipantName: string;
   localParticipantImage?: string;
@@ -73,9 +89,158 @@ interface InstantWebRTCSessionProps {
   onRoomError: (reason: string, message: string) => void;
 }
 
+function parseParticipantMetadata(raw?: string): { avatarUrl?: string | null } {
+  if (!raw) return {};
+  try {
+    return JSON.parse(raw) as { avatarUrl?: string | null };
+  } catch {
+    return {};
+  }
+}
+
+function TrackVideo({
+  track,
+  muted = false,
+  mirror = false,
+  className = "w-full h-full object-cover",
+}: {
+  track?: Track;
+  muted?: boolean;
+  mirror?: boolean;
+  className?: string;
+}) {
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+
+  useEffect(() => {
+    const el = videoRef.current;
+    if (!el || !track) return;
+    track.attach(el);
+    return () => {
+      track.detach(el);
+    };
+  }, [track]);
+
+  return (
+    <video
+      ref={videoRef}
+      autoPlay
+      playsInline
+      muted={muted}
+      className={className}
+      style={mirror ? { transform: "scaleX(-1)" } : undefined}
+    />
+  );
+}
+
+function RemoteAudioElement({
+  track,
+  outputDeviceId,
+}: {
+  track: Track;
+  outputDeviceId: string;
+}) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  useEffect(() => {
+    const el = audioRef.current;
+    if (!el) return;
+    track.attach(el);
+    return () => {
+      track.detach(el);
+    };
+  }, [track]);
+
+  useEffect(() => {
+    const el = audioRef.current as
+      | (HTMLAudioElement & { setSinkId?: (id: string) => Promise<void> })
+      | null;
+    if (!el || !outputDeviceId || outputDeviceId === "default") return;
+    if (typeof el.setSinkId === "function") {
+      el.setSinkId(outputDeviceId).catch((err) => {
+        console.error("Failed to set audio output device:", err);
+      });
+    }
+  }, [outputDeviceId, track]);
+
+  return <audio ref={audioRef} autoPlay playsInline className="hidden" />;
+}
+
+function ParticipantTile({
+  participant,
+  compact = false,
+}: {
+  participant: ParticipantViewModel;
+  compact?: boolean;
+}) {
+  const hasActiveVideo = Boolean(
+    participant.isCameraEnabled && participant.cameraTrack,
+  );
+  const displayName = participant.isLocal
+    ? `${participant.name} (You)`
+    : participant.name;
+
+  return (
+    <div
+      className={`relative w-full h-full overflow-hidden rounded-2xl bg-[#181d26] border transition-colors ${
+        participant.isSpeaking
+          ? "border-[#7eb8aa] ring-2 ring-[#7eb8aa]/50"
+          : "border-white/[0.08]"
+      }`}
+    >
+      {hasActiveVideo ? (
+        <TrackVideo
+          track={participant.cameraTrack}
+          muted={participant.isLocal}
+          mirror={participant.isLocal}
+          className="w-full h-full object-cover"
+        />
+      ) : (
+        <div className="flex h-full w-full flex-col items-center justify-center gap-2.5 bg-[#181d26] p-3">
+          <Avatar
+            className={`${compact ? "h-11 w-11" : "h-16 w-16 sm:h-20 sm:w-20"} ring-1 ring-white/15`}
+          >
+            {participant.avatarUrl ? (
+              <AvatarImage
+                src={participant.avatarUrl}
+                alt={participant.name}
+                draggable={false}
+              />
+            ) : null}
+            <AvatarFallback
+              className={`bg-[#44666C]/35 ${compact ? "text-base" : "text-xl sm:text-2xl"} font-semibold text-[#9ad0c2]`}
+            >
+              {participant.name.charAt(0).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+          {!compact && (
+            <p className="text-xs text-slate-400 flex items-center gap-1.5">
+              <VideoOff className="h-3.5 w-3.5" />
+              Camera off
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Name badge */}
+      <div className="pointer-events-none absolute bottom-2.5 left-2.5 right-2.5 flex items-center justify-between gap-2">
+        <span className="truncate rounded-full bg-black/55 backdrop-blur-md px-2.5 py-1 text-[11px] sm:text-xs font-medium text-white">
+          {displayName}
+        </span>
+
+        {!participant.isMicEnabled && (
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#d93025]/90 text-white shadow">
+            <MicOff className="h-3 w-3" />
+          </span>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function InstantWebRTCSession({
   roomCode,
   meetingTitle,
+  maxParticipants = 10,
   participantId,
   localParticipantName,
   localParticipantImage,
@@ -90,20 +255,29 @@ export function InstantWebRTCSession({
   onRoomError,
 }: InstantWebRTCSessionProps) {
   const [socket, setSocket] = useState<Socket | null>(null);
-  const [localStream, setLocalStream] = useState<MediaStream | null>(null);
-  const [remoteStream, setRemoteStream] = useState<MediaStream | null>(null);
-  const [remoteScreenStream, setRemoteScreenStream] =
-    useState<MediaStream | null>(null);
-  const [remotePeer, setRemotePeer] = useState<InstantPeerInfo | null>(null);
+  const roomRef = useRef<Room | null>(null);
+  const isLeavingRef = useRef(false);
+
+  const [connectionState, setConnectionState] = useState<ConnectionState>(
+    ConnectionState.Connecting,
+  );
+  const [remoteParticipants, setRemoteParticipants] = useState<
+    ParticipantViewModel[]
+  >([]);
+  const [localCameraTrack, setLocalCameraTrack] = useState<Track | undefined>(
+    undefined,
+  );
+  const [localScreenTrack, setLocalScreenTrack] = useState<Track | undefined>(
+    undefined,
+  );
+  const [isLocalSpeaking, setIsLocalSpeaking] = useState(false);
 
   const [isVideoEnabled, setIsVideoEnabled] = useState(initialVideoEnabled);
   const [isAudioEnabled, setIsAudioEnabled] = useState(initialAudioEnabled);
-  const [remoteVideoEnabled, setRemoteVideoEnabled] = useState(true);
-  const [remoteAudioEnabled, setRemoteAudioEnabled] = useState(true);
+  const [isScreenSharing, setIsScreenSharing] = useState(false);
 
   const [showSettings, setShowSettings] = useState(false);
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
-  const [isScreenSharing, setIsScreenSharing] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [mediaWarning, setMediaWarning] = useState<string | null>(null);
 
@@ -143,19 +317,6 @@ export function InstantWebRTCSession({
     initialAudioOutput || "default",
   );
 
-  const localVideoRef = useRef<HTMLVideoElement>(null);
-  const remoteVideoRef = useRef<HTMLVideoElement>(null);
-  const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
-  const localStreamRef = useRef<MediaStream | null>(null);
-  const localScreenStreamRef = useRef<MediaStream | null>(null);
-  const screenSenderRef = useRef<RTCRtpSender | null>(null);
-  const remoteScreenStreamIdRef = useRef<string | null>(null);
-  const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
-  const iceServersRef = useRef<RTCIceServer[]>([
-    { urls: "stun:stun.l.google.com:19302" },
-    { urls: "stun:stun1.l.google.com:19302" },
-  ]);
-
   const [pipPos, setPipPos] = useState({ x: 16, y: 16 });
   const isDragging = useRef(false);
   const dragStart = useRef({ x: 0, y: 0 });
@@ -169,6 +330,48 @@ export function InstantWebRTCSession({
     }
     return `${mins.toString().padStart(2, "0")}:${secs.toString().padStart(2, "0")}`;
   };
+
+  const syncParticipantsFromRoom = useCallback((room: Room) => {
+    const local = room.localParticipant;
+    const localCamPub = local.getTrackPublication(Track.Source.Camera);
+    const localScreenPub = local.getTrackPublication(Track.Source.ScreenShare);
+
+    setLocalCameraTrack(localCamPub?.track);
+    setLocalScreenTrack(localScreenPub?.track);
+    setIsVideoEnabled(local.isCameraEnabled);
+    setIsAudioEnabled(local.isMicrophoneEnabled);
+    setIsScreenSharing(local.isScreenShareEnabled);
+    setIsLocalSpeaking(local.isSpeaking);
+
+    const remotes: ParticipantViewModel[] = Array.from(
+      room.remoteParticipants.values(),
+    ).map((rp: RemoteParticipant) => {
+      const meta = parseParticipantMetadata(rp.metadata);
+      const camPub = rp.getTrackPublication(Track.Source.Camera);
+      const micPub = rp.getTrackPublication(Track.Source.Microphone);
+      const screenPub = rp.getTrackPublication(Track.Source.ScreenShare);
+      const screenAudioPub = rp.getTrackPublication(
+        Track.Source.ScreenShareAudio,
+      );
+
+      return {
+        identity: rp.identity,
+        name: rp.name || "Guest",
+        avatarUrl: meta.avatarUrl || null,
+        isLocal: false,
+        isCameraEnabled:
+          rp.isCameraEnabled && Boolean(camPub?.track) && !camPub?.isMuted,
+        isMicEnabled: rp.isMicrophoneEnabled && !micPub?.isMuted,
+        isSpeaking: rp.isSpeaking,
+        cameraTrack: camPub?.track,
+        screenTrack: screenPub?.track,
+        audioTrack: micPub?.track,
+        screenAudioTrack: screenAudioPub?.track,
+      };
+    });
+
+    setRemoteParticipants(remotes);
+  }, []);
 
   useEffect(() => {
     if (toastMessage) {
@@ -203,7 +406,6 @@ export function InstantWebRTCSession({
     }
   }, [messages, showMobileChat]);
 
-  // Track elapsed duration while connected or waiting in call
   useEffect(() => {
     if (isMeetingEnded) return;
     const interval = setInterval(() => {
@@ -214,170 +416,49 @@ export function InstantWebRTCSession({
 
   useEffect(() => {
     let active = true;
+    isLeavingRef.current = false;
     let currentSocket: Socket | null = null;
-
-    const setupPeerConnection = (
-      sock: Socket,
-      stream: MediaStream | null,
-      iceServers: RTCIceServer[],
-    ): RTCPeerConnection => {
-      if (peerConnectionRef.current) {
-        try {
-          peerConnectionRef.current.close();
-        } catch {
-          // ignore
-        }
-      }
-      pendingCandidatesRef.current = [];
-      screenSenderRef.current = null;
-
-      const pc = new RTCPeerConnection({ iceServers });
-      peerConnectionRef.current = pc;
-
-      if (stream) {
-        stream.getTracks().forEach((track) => {
-          pc.addTrack(track, stream);
-        });
-      }
-
-      if (localScreenStreamRef.current) {
-        const screenTrack = localScreenStreamRef.current.getVideoTracks()[0];
-        if (screenTrack) {
-          screenSenderRef.current = pc.addTrack(
-            screenTrack,
-            localScreenStreamRef.current,
-          );
-        }
-      }
-
-      pc.ontrack = (event) => {
-        const incomingStream = event.streams[0];
-        const track = event.track;
-        if (!incomingStream) return;
-
-        if (track.kind === "video") {
-          track.addEventListener("mute", () => setRemoteVideoEnabled(false));
-          track.addEventListener("unmute", () => setRemoteVideoEnabled(true));
-        } else if (track.kind === "audio") {
-          track.addEventListener("mute", () => setRemoteAudioEnabled(false));
-          track.addEventListener("unmute", () => setRemoteAudioEnabled(true));
-        }
-
-        if (
-          remoteScreenStreamIdRef.current &&
-          incomingStream.id === remoteScreenStreamIdRef.current
-        ) {
-          setRemoteScreenStream(incomingStream);
-          return;
-        }
-
-        setRemoteStream((prev) => {
-          if (!prev) return incomingStream;
-          if (prev.id !== incomingStream.id) {
-            setRemoteScreenStream(incomingStream);
-            return prev;
-          }
-          return incomingStream;
-        });
-      };
-
-      pc.onicecandidate = (event) => {
-        if (event.candidate) {
-          sock.emit("instant-webrtc-ice-candidate", {
-            roomCode,
-            candidate: event.candidate,
-            senderId: participantId,
-          });
-        }
-      };
-
-      return pc;
-    };
-
-    async function acquireInitialMedia(): Promise<MediaStream | null> {
-      const videoConstraint =
-        selectedVideoInput !== "default"
-          ? { deviceId: { exact: selectedVideoInput } }
-          : { width: { ideal: 1280 }, height: { ideal: 720 } };
-      const audioConstraint =
-        selectedAudioInput !== "default"
-          ? { deviceId: { exact: selectedAudioInput } }
-          : true;
-
-      try {
-        return await navigator.mediaDevices.getUserMedia({
-          video: videoConstraint,
-          audio: audioConstraint,
-        });
-      } catch {
-        // Fallback to audio-only if camera is unavailable/denied
-        try {
-          const audioOnly = await navigator.mediaDevices.getUserMedia({
-            video: false,
-            audio: audioConstraint,
-          });
-          setIsVideoEnabled(false);
-          setMediaWarning(
-            "Camera unavailable. Joined with microphone only.",
-          );
-          return audioOnly;
-        } catch {
-          setIsVideoEnabled(false);
-          setIsAudioEnabled(false);
-          setMediaWarning(
-            "Camera and microphone access unavailable. You can still view and chat.",
-          );
-          return null;
-        }
-      }
-    }
+    let livekitRoom: Room | null = null;
 
     async function init() {
-      const stream = await acquireInitialMedia();
-      if (!active) {
-        stream?.getTracks().forEach((t) => t.stop());
+      // 1. Fetch LiveKit join token & URL from backend
+      let tokenRes: { token: string; url: string };
+      try {
+        tokenRes = await getInstantMeetingToken(
+          roomCode,
+          {
+            participantId,
+            name: localParticipantName,
+            avatarUrl: localParticipantImage || null,
+          },
+          backendUrl,
+        );
+      } catch (err: unknown) {
+        if (!active) return;
+        const typed = err as Error & { status?: number; reason?: string };
+        if (typed.status === 409 || typed.reason === "ROOM_FULL") {
+          onRoomFull(typed.message);
+        } else {
+          onRoomError(
+            typed.reason || "ERROR",
+            typed.message || "Unable to join this video session.",
+          );
+        }
         return;
       }
 
-      if (stream) {
-        stream.getVideoTracks().forEach((t) => {
-          t.enabled = initialVideoEnabled;
-        });
-        stream.getAudioTracks().forEach((t) => {
-          t.enabled = initialAudioEnabled;
-        });
-        localStreamRef.current = stream;
-        setLocalStream(stream);
-        if (localVideoRef.current) {
-          localVideoRef.current.srcObject = stream;
-        }
-      }
-
-      const { iceServers } = await getInstantMeetingTurnCredentials(
-        roomCode,
-        backendUrl,
-      );
       if (!active) return;
-      iceServersRef.current = iceServers;
 
+      // 2. Connect Socket.IO for timer sync, admin end signals, and room chat
       currentSocket = io(backendUrl, { transports: ["websocket"] });
       setSocket(currentSocket);
-
-      let pc = setupPeerConnection(currentSocket, stream, iceServers);
 
       currentSocket.on(
         "instant-room-state",
         (data: {
-          peers?: InstantPeerInfo[];
           remainingSeconds?: number | null;
           totalDurationSeconds?: number | null;
         }) => {
-          const peer = data?.peers?.[0] ?? null;
-          if (peer) {
-            setRemotePeer(peer);
-            setRemoteVideoEnabled(peer.cameraOn);
-            setRemoteAudioEnabled(peer.micOn);
-          }
           if (typeof data?.remainingSeconds === "number") {
             setRemainingSeconds(data.remainingSeconds);
           }
@@ -388,130 +469,14 @@ export function InstantWebRTCSession({
       );
 
       currentSocket.on(
-        "instant-peer-joined",
-        async (peer: InstantPeerInfo) => {
-          setRemotePeer(peer);
-          setRemoteVideoEnabled(peer.cameraOn);
-          setRemoteAudioEnabled(peer.micOn);
-          setToastMessage({
-            message: `${peer.name} joined the session`,
-            type: "join",
-          });
-
-          try {
-            if (!peerConnectionRef.current || peerConnectionRef.current.signalingState === "closed") {
-              pc = setupPeerConnection(
-                currentSocket!,
-                localStreamRef.current,
-                iceServersRef.current,
-              );
-            }
-            const offer = await pc.createOffer();
-            await pc.setLocalDescription(offer);
-            currentSocket?.emit("instant-webrtc-offer", {
-              roomCode,
-              offer,
-              senderId: participantId,
-            });
-          } catch (err) {
-            console.error("Error creating instant offer:", err);
+        "instant-timer-sync",
+        (data: { remainingSeconds: number; totalDurationSeconds?: number }) => {
+          setRemainingSeconds(data.remainingSeconds);
+          if (typeof data.totalDurationSeconds === "number") {
+            setTotalDurationSeconds(data.totalDurationSeconds);
           }
         },
       );
-
-      currentSocket.on(
-        "instant-webrtc-offer",
-        async (data: { offer: RTCSessionDescriptionInit }) => {
-          try {
-            if (!peerConnectionRef.current || peerConnectionRef.current.signalingState === "closed") {
-              pc = setupPeerConnection(
-                currentSocket!,
-                localStreamRef.current,
-                iceServersRef.current,
-              );
-            }
-            await pc.setRemoteDescription(new RTCSessionDescription(data.offer));
-            const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
-            currentSocket?.emit("instant-webrtc-answer", {
-              roomCode,
-              answer,
-              senderId: participantId,
-            });
-
-            for (const candidate of pendingCandidatesRef.current) {
-              try {
-                await pc.addIceCandidate(new RTCIceCandidate(candidate));
-              } catch (e) {
-                console.error("Error adding queued candidate:", e);
-              }
-            }
-            pendingCandidatesRef.current = [];
-          } catch (err) {
-            console.error("Error handling instant offer:", err);
-          }
-        },
-      );
-
-      currentSocket.on(
-        "instant-webrtc-answer",
-        async (data: { answer: RTCSessionDescriptionInit }) => {
-          try {
-            await pc.setRemoteDescription(new RTCSessionDescription(data.answer));
-            for (const candidate of pendingCandidatesRef.current) {
-              try {
-                await pc.addIceCandidate(new RTCIceCandidate(candidate));
-              } catch (e) {
-                console.error("Error adding queued candidate:", e);
-              }
-            }
-            pendingCandidatesRef.current = [];
-          } catch (err) {
-            console.error("Error handling instant answer:", err);
-          }
-        },
-      );
-
-      currentSocket.on(
-        "instant-webrtc-ice-candidate",
-        async (data: { candidate: RTCIceCandidateInit }) => {
-          try {
-            if (pc.remoteDescription && pc.remoteDescription.type) {
-              await pc.addIceCandidate(new RTCIceCandidate(data.candidate));
-            } else {
-              pendingCandidatesRef.current.push(data.candidate);
-            }
-          } catch (err) {
-            console.error("Error adding ICE candidate:", err);
-          }
-        },
-      );
-
-      currentSocket.on(
-        "instant-peer-toggled-media",
-        (data: { isCameraOn?: boolean; isMuted?: boolean }) => {
-          if (typeof data.isCameraOn === "boolean") {
-            setRemoteVideoEnabled(data.isCameraOn);
-          }
-          if (typeof data.isMuted === "boolean") {
-            setRemoteAudioEnabled(!data.isMuted);
-          }
-        },
-      );
-
-      currentSocket.on(
-        "instant-screen-share-started",
-        (data: { streamId?: string }) => {
-          if (data?.streamId) {
-            remoteScreenStreamIdRef.current = data.streamId;
-          }
-        },
-      );
-
-      currentSocket.on("instant-screen-share-stopped", () => {
-        remoteScreenStreamIdRef.current = null;
-        setRemoteScreenStream(null);
-      });
 
       currentSocket.on(
         "instant-chat-message",
@@ -537,68 +502,34 @@ export function InstantWebRTCSession({
       );
 
       currentSocket.on(
-        "instant-peer-left",
-        (data: { name?: string }) => {
-          setToastMessage({
-            message: `${data?.name || "Participant"} left the call`,
-            type: "leave",
-          });
-          setRemotePeer(null);
-          setRemoteStream(null);
-          setRemoteScreenStream(null);
-          remoteScreenStreamIdRef.current = null;
-          setRemoteVideoEnabled(true);
-          setRemoteAudioEnabled(true);
-
-          if (currentSocket) {
-            pc = setupPeerConnection(
-              currentSocket,
-              localStreamRef.current,
-              iceServersRef.current,
-            );
-          }
-        },
-      );
-
-      currentSocket.on(
-        "instant-timer-sync",
-        (data: { remainingSeconds: number; totalDurationSeconds?: number }) => {
-          setRemainingSeconds(data.remainingSeconds);
-          if (typeof data.totalDurationSeconds === "number") {
-            setTotalDurationSeconds(data.totalDurationSeconds);
-          }
-        },
-      );
-
-      currentSocket.on(
         "instant-meeting-ended",
         (data: { message?: string }) => {
           setIsMeetingEnded(true);
           setMeetingEndedMessage(
-            data?.message || "This 1:1 video session has ended.",
+            data?.message || "This video session has ended.",
           );
-          localStreamRef.current?.getTracks().forEach((t) => t.stop());
-          localScreenStreamRef.current?.getTracks().forEach((t) => t.stop());
-          peerConnectionRef.current?.close();
+          if (livekitRoom) {
+            void livekitRoom.disconnect();
+          }
         },
       );
 
       currentSocket.on("instant-room-full", (data: { message?: string }) => {
-        localStreamRef.current?.getTracks().forEach((t) => t.stop());
-        localScreenStreamRef.current?.getTracks().forEach((t) => t.stop());
-        peerConnectionRef.current?.close();
+        if (livekitRoom) {
+          void livekitRoom.disconnect();
+        }
         onRoomFull(
           data?.message ||
-            "This 1:1 session already has 2 participants connected.",
+            `This video session already has ${maxParticipants} participants connected.`,
         );
       });
 
       currentSocket.on(
         "instant-room-error",
         (data: { reason?: string; message?: string }) => {
-          localStreamRef.current?.getTracks().forEach((t) => t.stop());
-          localScreenStreamRef.current?.getTracks().forEach((t) => t.stop());
-          peerConnectionRef.current?.close();
+          if (livekitRoom) {
+            void livekitRoom.disconnect();
+          }
           onRoomError(
             data?.reason || "ERROR",
             data?.message || "Unable to join this meeting.",
@@ -611,220 +542,202 @@ export function InstantWebRTCSession({
         participantId,
         name: localParticipantName,
         avatarUrl: localParticipantImage || null,
-        cameraOn: stream ? initialVideoEnabled && stream.getVideoTracks().length > 0 : false,
-        micOn: stream ? initialAudioEnabled && stream.getAudioTracks().length > 0 : false,
+        cameraOn: initialVideoEnabled,
+        micOn: initialAudioEnabled,
       });
+
+      // 3. Connect to LiveKit SFU Room
+      const room = new Room({
+        adaptiveStream: true,
+        dynacast: true,
+        videoCaptureDefaults: {
+          deviceId:
+            selectedVideoInput !== "default" ? selectedVideoInput : undefined,
+          resolution: { width: 1280, height: 720, frameRate: 30 },
+        },
+        audioCaptureDefaults: {
+          deviceId:
+            selectedAudioInput !== "default" ? selectedAudioInput : undefined,
+        },
+      });
+      livekitRoom = room;
+      roomRef.current = room;
+
+      const handleSync = () => {
+        if (!active) return;
+        syncParticipantsFromRoom(room);
+      };
+
+      room
+        .on(RoomEvent.ConnectionStateChanged, (state) => {
+          if (!active) return;
+          setConnectionState(state);
+        })
+        .on(RoomEvent.ParticipantConnected, (participant) => {
+          if (!active) return;
+          setToastMessage({
+            message: `${participant.name || "Guest"} joined the session`,
+            type: "join",
+          });
+          syncParticipantsFromRoom(room);
+        })
+        .on(RoomEvent.ParticipantDisconnected, (participant) => {
+          if (!active) return;
+          setToastMessage({
+            message: `${participant.name || "Guest"} left the call`,
+            type: "leave",
+          });
+          syncParticipantsFromRoom(room);
+        })
+        .on(RoomEvent.TrackSubscribed, handleSync)
+        .on(RoomEvent.TrackUnsubscribed, handleSync)
+        .on(RoomEvent.TrackMuted, handleSync)
+        .on(RoomEvent.TrackUnmuted, handleSync)
+        .on(RoomEvent.LocalTrackPublished, handleSync)
+        .on(RoomEvent.LocalTrackUnpublished, handleSync)
+        .on(RoomEvent.ParticipantMetadataChanged, handleSync)
+        .on(RoomEvent.ParticipantNameChanged, handleSync)
+        .on(RoomEvent.ActiveSpeakersChanged, handleSync)
+        .on(RoomEvent.Disconnected, (reason) => {
+          if (!active || isLeavingRef.current) return;
+          if (
+            reason === DisconnectReason.ROOM_DELETED ||
+            reason === DisconnectReason.PARTICIPANT_REMOVED
+          ) {
+            setIsMeetingEnded(true);
+            setMeetingEndedMessage("This video session has been ended.");
+          }
+        });
+
+      try {
+        await room.connect(tokenRes.url, tokenRes.token);
+      } catch (err) {
+        if (!active) return;
+        console.error("Failed to connect to LiveKit SFU:", err);
+        onRoomError(
+          "SFU_CONNECTION_FAILED",
+          err instanceof Error
+            ? `Unable to connect to video server: ${err.message}`
+            : "Unable to connect to video server.",
+        );
+        return;
+      }
+
+      if (!active) {
+        await room.disconnect();
+        return;
+      }
+
+      setConnectionState(room.state);
+
+      // 4. Enable camera & mic per lobby choices with graceful fallbacks
+      let cameraFailed = false;
+      let micFailed = false;
+
+      if (initialVideoEnabled) {
+        try {
+          await room.localParticipant.setCameraEnabled(true);
+        } catch {
+          cameraFailed = true;
+          setIsVideoEnabled(false);
+        }
+      }
+
+      if (initialAudioEnabled) {
+        try {
+          await room.localParticipant.setMicrophoneEnabled(true);
+        } catch {
+          micFailed = true;
+          setIsAudioEnabled(false);
+        }
+      }
+
+      if (cameraFailed && micFailed) {
+        setMediaWarning(
+          "Camera and microphone access unavailable. You can still view and chat.",
+        );
+      } else if (cameraFailed) {
+        setMediaWarning("Camera unavailable. Joined with microphone only.");
+      } else if (micFailed) {
+        setMediaWarning("Microphone unavailable. Joined without audio input.");
+      }
+
+      if (selectedAudioOutput && selectedAudioOutput !== "default") {
+        await room
+          .switchActiveDevice("audiooutput", selectedAudioOutput)
+          .catch(() => {});
+      }
+
+      syncParticipantsFromRoom(room);
     }
 
     void init();
 
     return () => {
       active = false;
-      localStreamRef.current?.getTracks().forEach((t) => t.stop());
-      localScreenStreamRef.current?.getTracks().forEach((t) => t.stop());
-      peerConnectionRef.current?.close();
+      isLeavingRef.current = true;
+      if (livekitRoom) {
+        void livekitRoom.disconnect();
+      }
+      roomRef.current = null;
       currentSocket?.emit("leave-instant-room");
       currentSocket?.disconnect();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomCode, participantId, backendUrl]);
 
-  useEffect(() => {
-    if (remoteVideoRef.current && remoteStream) {
-      remoteVideoRef.current.srcObject = remoteStream;
-    }
-  }, [remoteStream]);
-
-  useEffect(() => {
-    if (localVideoRef.current && localStream) {
-      localVideoRef.current.srcObject = localStream;
-    }
-  }, [localStream]);
-
-  useEffect(() => {
-    if (remoteVideoRef.current && selectedAudioOutput !== "default") {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const videoEl = remoteVideoRef.current as any;
-      if (typeof videoEl.setSinkId === "function") {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        videoEl.setSinkId(selectedAudioOutput).catch((err: any) => {
-          console.error("Failed to set audio output device", err);
-        });
-      }
-    }
-  }, [selectedAudioOutput, remoteStream]);
-
   const handleDeviceChange = async (
     deviceId: string,
     kind: "audioinput" | "videoinput" | "audiooutput",
   ) => {
-    if (kind === "audiooutput") {
-      setSelectedAudioOutput(deviceId);
-      return;
-    }
-
     if (kind === "videoinput") setSelectedVideoInput(deviceId);
     if (kind === "audioinput") setSelectedAudioInput(deviceId);
+    if (kind === "audiooutput") setSelectedAudioOutput(deviceId);
+
+    const room = roomRef.current;
+    if (!room) return;
 
     try {
-      const newStream = await navigator.mediaDevices.getUserMedia({
-        video:
-          kind === "videoinput"
-            ? { deviceId: { exact: deviceId } }
-            : selectedVideoInput !== "default"
-              ? { deviceId: { exact: selectedVideoInput } }
-              : true,
-        audio:
-          kind === "audioinput"
-            ? { deviceId: { exact: deviceId } }
-            : selectedAudioInput !== "default"
-              ? { deviceId: { exact: selectedAudioInput } }
-              : true,
-      });
-
-      const oldStream = localStreamRef.current;
-      if (oldStream) {
-        oldStream.getTracks().forEach((track) => {
-          if (track.kind === "video" && kind === "videoinput") track.stop();
-          if (track.kind === "audio" && kind === "audioinput") track.stop();
-        });
-      }
-
-      const nextVideoTracks =
-        kind === "videoinput"
-          ? newStream.getVideoTracks()
-          : oldStream?.getVideoTracks() || [];
-      const nextAudioTracks =
-        kind === "audioinput"
-          ? newStream.getAudioTracks()
-          : oldStream?.getAudioTracks() || [];
-
-      if (kind !== "videoinput") {
-        newStream.getVideoTracks().forEach((t) => t.stop());
-      }
-      if (kind !== "audioinput") {
-        newStream.getAudioTracks().forEach((t) => t.stop());
-      }
-
-      nextVideoTracks.forEach((t) => {
-        t.enabled = isVideoEnabled;
-      });
-      nextAudioTracks.forEach((t) => {
-        t.enabled = isAudioEnabled;
-      });
-
-      const combined = new MediaStream([...nextVideoTracks, ...nextAudioTracks]);
-      localStreamRef.current = combined;
-      setLocalStream(combined);
-      if (localVideoRef.current) {
-        localVideoRef.current.srcObject = combined;
-      }
-
-      if (peerConnectionRef.current) {
-        const senders = peerConnectionRef.current.getSenders();
-        const targetTrack =
-          kind === "videoinput" ? nextVideoTracks[0] : nextAudioTracks[0];
-        if (targetTrack) {
-          const sender = senders.find(
-            (s) => s.track?.kind === targetTrack.kind && s !== screenSenderRef.current,
-          );
-          if (sender) {
-            await sender.replaceTrack(targetTrack);
-          } else {
-            peerConnectionRef.current.addTrack(targetTrack, combined);
-          }
-        }
-      }
+      await room.switchActiveDevice(kind, deviceId);
+      syncParticipantsFromRoom(room);
     } catch (err) {
       console.error("Error switching device:", err);
     }
   };
 
-  const toggleVideo = () => {
-    const stream = localStreamRef.current;
-    if (!stream || stream.getVideoTracks().length === 0) return;
+  const toggleVideo = async () => {
+    const room = roomRef.current;
+    if (!room) return;
     const next = !isVideoEnabled;
-    stream.getVideoTracks().forEach((track) => {
-      track.enabled = next;
-    });
-    setIsVideoEnabled(next);
-    socket?.emit("instant-toggle-media", {
-      roomCode,
-      senderId: participantId,
-      isCameraOn: next,
-    });
+    try {
+      await room.localParticipant.setCameraEnabled(next);
+      syncParticipantsFromRoom(room);
+    } catch (err) {
+      console.error("Failed to toggle camera:", err);
+      setMediaWarning("Unable to access camera.");
+    }
   };
 
-  const toggleAudio = () => {
-    const stream = localStreamRef.current;
-    if (!stream || stream.getAudioTracks().length === 0) return;
+  const toggleAudio = async () => {
+    const room = roomRef.current;
+    if (!room) return;
     const next = !isAudioEnabled;
-    stream.getAudioTracks().forEach((track) => {
-      track.enabled = next;
-    });
-    setIsAudioEnabled(next);
-    socket?.emit("instant-toggle-media", {
-      roomCode,
-      senderId: participantId,
-      isMuted: !next,
-    });
+    try {
+      await room.localParticipant.setMicrophoneEnabled(next);
+      syncParticipantsFromRoom(room);
+    } catch (err) {
+      console.error("Failed to toggle microphone:", err);
+      setMediaWarning("Unable to access microphone.");
+    }
   };
 
   const toggleScreenShare = async () => {
-    const pc = peerConnectionRef.current;
-    if (!pc) return;
-
+    const room = roomRef.current;
+    if (!room) return;
+    const next = !isScreenSharing;
     try {
-      if (isScreenSharing) {
-        if (screenSenderRef.current) {
-          pc.removeTrack(screenSenderRef.current);
-          screenSenderRef.current = null;
-        }
-        if (localScreenStreamRef.current) {
-          localScreenStreamRef.current.getTracks().forEach((t) => t.stop());
-          localScreenStreamRef.current = null;
-        }
-        setIsScreenSharing(false);
-        socket?.emit("instant-screen-share-stopped", {
-          roomCode,
-          userId: participantId,
-        });
-
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        socket?.emit("instant-webrtc-offer", {
-          roomCode,
-          offer,
-          senderId: participantId,
-        });
-      } else {
-        const screenStream = await navigator.mediaDevices.getDisplayMedia({
-          video: true,
-        });
-        const screenTrack = screenStream.getVideoTracks()[0];
-        if (!screenTrack) return;
-
-        localScreenStreamRef.current = screenStream;
-        screenTrack.onended = () => {
-          void toggleScreenShare();
-        };
-
-        screenSenderRef.current = pc.addTrack(screenTrack, screenStream);
-        setIsScreenSharing(true);
-        socket?.emit("instant-screen-share-started", {
-          roomCode,
-          userId: participantId,
-          streamId: screenStream.id,
-        });
-
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        socket?.emit("instant-webrtc-offer", {
-          roomCode,
-          offer,
-          senderId: participantId,
-        });
-      }
+      await room.localParticipant.setScreenShareEnabled(next, { audio: true });
+      syncParticipantsFromRoom(room);
     } catch (err) {
       console.error("Error toggling screen share:", err);
     }
@@ -884,12 +797,55 @@ export function InstantWebRTCSession({
     }
   };
 
-  const remoteName = remotePeer?.name || "Guest";
-  const remoteImage = remotePeer?.avatarUrl || undefined;
-  const participantCount = remotePeer ? 2 : 1;
+  const localParticipantView: ParticipantViewModel = {
+    identity: participantId,
+    name: localParticipantName,
+    avatarUrl: localParticipantImage || null,
+    isLocal: true,
+    isCameraEnabled: isVideoEnabled && Boolean(localCameraTrack),
+    isMicEnabled: isAudioEnabled,
+    isSpeaking: isLocalSpeaking,
+    cameraTrack: localCameraTrack,
+    screenTrack: localScreenTrack,
+  };
+
+  const allParticipants = [localParticipantView, ...remoteParticipants];
+  const totalCount = allParticipants.length;
+
+  // Check if anyone is sharing their screen (prefer remote screen share, fallback to local)
+  const activeScreenSharer =
+    remoteParticipants.find((p) => Boolean(p.screenTrack)) ||
+    (localScreenTrack ? localParticipantView : undefined);
+
+  const gridColsClass =
+    totalCount <= 2
+      ? "grid-cols-1"
+      : totalCount <= 4
+        ? "grid-cols-1 sm:grid-cols-2"
+        : totalCount <= 6
+          ? "grid-cols-2 md:grid-cols-3"
+          : "grid-cols-2 md:grid-cols-3 xl:grid-cols-4";
 
   return (
     <div className="relative flex flex-1 flex-col lg:flex-row overflow-hidden bg-[#14181f] select-none">
+      {/* Hidden audio playback for all subscribed remote audio & screen audio tracks */}
+      {remoteParticipants.map((p) => (
+        <span key={`audio-wrap-${p.identity}`}>
+          {p.audioTrack && (
+            <RemoteAudioElement
+              track={p.audioTrack}
+              outputDeviceId={selectedAudioOutput}
+            />
+          )}
+          {p.screenAudioTrack && (
+            <RemoteAudioElement
+              track={p.screenAudioTrack}
+              outputDeviceId={selectedAudioOutput}
+            />
+          )}
+        </span>
+      ))}
+
       {/* Toast Notification */}
       {toastMessage && (
         <Badge
@@ -898,6 +854,18 @@ export function InstantWebRTCSession({
           }`}
         >
           {toastMessage.message}
+        </Badge>
+      )}
+
+      {/* Connection status indicator */}
+      {connectionState !== ConnectionState.Connected && !isMeetingEnded && (
+        <Badge className="absolute top-4 left-4 z-40 gap-1.5 rounded-full border border-amber-500/40 bg-amber-950/85 px-3 py-1.5 text-xs font-medium text-amber-200 backdrop-blur-md">
+          <WifiOff className="h-3.5 w-3.5 animate-pulse" />
+          <span>
+            {connectionState === ConnectionState.Reconnecting
+              ? "Reconnecting…"
+              : "Connecting to video room…"}
+          </span>
         </Badge>
       )}
 
@@ -919,11 +887,13 @@ export function InstantWebRTCSession({
                 ? formatTimer(remainingSeconds)
                 : formatTimer(elapsedSeconds)}
             </span>
-            {remainingSeconds !== null && remainingSeconds <= 300 && remainingSeconds > 0 && (
-              <span className="text-[10px] uppercase font-bold text-amber-400 ml-1">
-                Ending soon
-              </span>
-            )}
+            {remainingSeconds !== null &&
+              remainingSeconds <= 300 &&
+              remainingSeconds > 0 && (
+                <span className="text-[10px] uppercase font-bold text-amber-400 ml-1">
+                  Ending soon
+                </span>
+              )}
           </div>
         </TooltipTrigger>
         <TooltipContent className="dark z-[300]">
@@ -979,54 +949,39 @@ export function InstantWebRTCSession({
 
       {/* Video Stage (70% desktop) */}
       <div className="relative flex flex-col flex-1 lg:w-[70%] h-full shrink-0 p-2 sm:p-3 lg:p-4">
-        <div className="flex-1 flex items-center justify-center relative w-full h-full">
+        <div className="flex-1 flex items-center justify-center relative w-full h-full min-h-0">
           <div className="relative bg-[#1a1f28] border border-white/[0.08] rounded-2xl sm:rounded-3xl overflow-hidden w-full h-full shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
-            {remoteScreenStream ? (
-              <video
-                autoPlay
-                playsInline
-                className="w-full h-full object-contain bg-[#11151c]"
-                ref={(el) => {
-                  if (el && el.srcObject !== remoteScreenStream) {
-                    el.srcObject = remoteScreenStream;
-                  }
-                }}
-              />
-            ) : remoteStream && remotePeer ? (
-              <>
-                <video
-                  ref={remoteVideoRef}
-                  autoPlay
-                  playsInline
-                  className={`w-full h-full object-cover ${!remoteVideoEnabled ? "opacity-0" : "opacity-100"}`}
-                />
-                {!remoteVideoEnabled && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-[#181d26]">
-                    <div className="flex flex-col items-center gap-3">
-                      <Avatar className="h-20 w-20 ring-1 ring-white/15">
-                        {remoteImage ? (
-                          <AvatarImage
-                            src={remoteImage}
-                            alt={remoteName}
-                            draggable={false}
-                          />
-                        ) : null}
-                        <AvatarFallback className="bg-[#44666C]/35 text-2xl font-semibold text-[#9ad0c2]">
-                          {remoteName.charAt(0).toUpperCase()}
-                        </AvatarFallback>
-                      </Avatar>
-                      <p className="text-base font-medium text-white">
-                        {remoteName}
-                      </p>
-                      <p className="text-xs text-slate-400 flex items-center gap-1.5">
-                        <VideoOff className="h-3.5 w-3.5" />
-                        Camera off
-                      </p>
+            {activeScreenSharer?.screenTrack ? (
+              /* Spotlight Layout when someone is sharing their screen */
+              <div className="flex flex-col h-full w-full p-2 sm:p-3 gap-2.5 pb-20">
+                <div className="relative flex-1 min-h-0 rounded-2xl overflow-hidden bg-[#11151c] border border-white/10">
+                  <TrackVideo
+                    track={activeScreenSharer.screenTrack}
+                    muted
+                    className="w-full h-full object-contain bg-[#11151c]"
+                  />
+                  <Badge className="absolute top-3 left-3 gap-1.5 rounded-full bg-black/65 backdrop-blur-md border border-white/10 text-xs font-medium text-white px-3 py-1">
+                    <MonitorUp className="h-3.5 w-3.5 text-[#7eb8aa]" />
+                    {activeScreenSharer.isLocal
+                      ? "Your screen"
+                      : `${activeScreenSharer.name}'s screen`}
+                  </Badge>
+                </div>
+
+                {/* Participant filmstrip */}
+                <div className="flex gap-2.5 h-24 sm:h-28 shrink-0 overflow-x-auto pb-1">
+                  {allParticipants.map((p) => (
+                    <div
+                      key={p.identity}
+                      className="w-36 sm:w-44 shrink-0 h-full"
+                    >
+                      <ParticipantTile participant={p} compact />
                     </div>
-                  </div>
-                )}
-              </>
-            ) : (
+                  ))}
+                </div>
+              </div>
+            ) : remoteParticipants.length === 0 ? (
+              /* Waiting room view (0 remote participants) */
               <div className="flex w-full h-full items-center justify-center flex-col gap-4 px-6 text-center text-slate-400 bg-[#181d26]">
                 <div className="w-16 h-16 rounded-2xl bg-[#44666C]/20 border border-[#7eb8aa]/20 p-3 flex items-center justify-center">
                   <img
@@ -1038,98 +993,82 @@ export function InstantWebRTCSession({
                 </div>
                 <div className="space-y-1 max-w-sm">
                   <p className="text-base font-semibold text-white">
-                    {remotePeer
-                      ? `Connecting video with ${remoteName}…`
-                      : "Waiting for the other person to join…"}
+                    Waiting for participants to join…
                   </p>
                   <p className="text-xs text-slate-400 leading-relaxed">
-                    Share this link with the person you want to meet. Up to 2 participants can join this 1:1 session.
+                    Share this link with anyone you want to invite. Up to{" "}
+                    {maxParticipants} participants can join this session.
                   </p>
                 </div>
-                {!remotePeer && (
-                  <Button
-                    type="button"
-                    onClick={copyMeetingLink}
-                    className="mt-1 rounded-full bg-[#44666C] hover:bg-[#385960] px-5 py-2.5 text-xs font-semibold text-white gap-2 shadow-lg shadow-[#44666C]/25"
-                  >
-                    {copiedLink ? (
-                      <>
-                        <Check className="w-4 h-4" />
-                        Link Copied
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-4 h-4" />
-                        Copy Invite Link
-                      </>
-                    )}
-                  </Button>
-                )}
+                <Button
+                  type="button"
+                  onClick={copyMeetingLink}
+                  className="mt-1 rounded-full bg-[#44666C] hover:bg-[#385960] px-5 py-2.5 text-xs font-semibold text-white gap-2 shadow-lg shadow-[#44666C]/25"
+                >
+                  {copiedLink ? (
+                    <>
+                      <Check className="w-4 h-4" />
+                      Link Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="w-4 h-4" />
+                      Copy Invite Link
+                    </>
+                  )}
+                </Button>
+              </div>
+            ) : remoteParticipants.length === 1 ? (
+              /* Full-bleed 1:1 stage when 1 remote participant is present */
+              <div className="w-full h-full">
+                <ParticipantTile participant={remoteParticipants[0]} />
+              </div>
+            ) : (
+              /* Multi-participant Grid (3 to N participants, including local tile) */
+              <div className="w-full h-full overflow-y-auto p-2.5 sm:p-3.5 pb-20 sm:pb-24">
+                <div
+                  className={`grid ${gridColsClass} gap-2.5 sm:gap-3.5 w-full ${
+                    totalCount <= 6 ? "h-full" : "auto-rows-[200px] sm:auto-rows-[230px]"
+                  }`}
+                >
+                  {allParticipants.map((p) => (
+                    <div key={p.identity} className="min-h-[180px] h-full">
+                      <ParticipantTile participant={p} />
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
 
-            {remotePeer && !remoteAudioEnabled && (
-              <Badge className="absolute top-3.5 right-4 gap-1.5 rounded-full bg-[#d93025]/90 px-3 py-1.5 text-xs font-medium text-white backdrop-blur-md border-0 shadow-md">
-                <MicOff className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">{remoteName} muted</span>
-              </Badge>
-            )}
-
-            {remotePeer && remoteVideoEnabled && remoteStream && !remoteScreenStream && (
-              <span className="pointer-events-none absolute top-3.5 left-4 z-10 text-xs sm:text-sm font-medium text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
-                {remoteName}
-              </span>
-            )}
-
-            {/* Local Video PIP */}
-            <div
-              className="absolute z-40 w-28 sm:w-44 md:w-48 aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-[#181d26]/90 backdrop-blur-md cursor-move touch-none"
-              style={{
-                left: `${pipPos.x}px`,
-                top: `${pipPos.y}px`,
-                resize: "both",
-              }}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-            >
-              <video
-                ref={localVideoRef}
-                autoPlay
-                playsInline
-                muted
-                className="w-full h-full object-cover"
-                style={{ transform: isScreenSharing ? "none" : "scaleX(-1)" }}
-              />
-              {!isVideoEnabled && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-[#181d26]/95 gap-1">
-                  <VideoOff className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400" />
-                  <span className="text-[10px] text-slate-400">You</span>
-                </div>
-              )}
-              <span className="pointer-events-none absolute bottom-1.5 left-2.5 text-[10px] sm:text-[11px] font-medium text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
-                You
-              </span>
-            </div>
-
-            {/* Remote Camera PIP while screen sharing */}
-            {remoteScreenStream && remoteStream && (
-              <div className="absolute z-30 w-28 sm:w-44 aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-[#181d26]/90 top-4 left-4">
-                <video
-                  autoPlay
-                  playsInline
-                  className={`w-full h-full object-cover ${!remoteVideoEnabled ? "opacity-0" : "opacity-100"}`}
-                  ref={(el) => {
-                    if (el && el.srcObject !== remoteStream) {
-                      el.srcObject = remoteStream;
-                    }
-                  }}
-                />
-                {!remoteVideoEnabled && (
-                  <div className="absolute inset-0 flex items-center justify-center bg-[#181d26]/95">
-                    <VideoOff className="w-5 h-5 text-slate-400" />
+            {/* Draggable Local Video PIP (shown when 0 or 1 remote participant & no screen share) */}
+            {!activeScreenSharer && remoteParticipants.length <= 1 && (
+              <div
+                className="absolute z-40 w-28 sm:w-44 md:w-48 aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-[#181d26]/90 backdrop-blur-md cursor-move touch-none"
+                style={{
+                  left: `${pipPos.x}px`,
+                  top: `${pipPos.y}px`,
+                  resize: "both",
+                }}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+              >
+                {isVideoEnabled && localCameraTrack ? (
+                  <TrackVideo
+                    track={localCameraTrack}
+                    muted
+                    mirror
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <div className="flex h-full w-full flex-col items-center justify-center bg-[#181d26]/95 gap-1">
+                    <VideoOff className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400" />
+                    <span className="text-[10px] text-slate-400">You</span>
                   </div>
                 )}
+                <span className="pointer-events-none absolute bottom-1.5 left-2.5 text-[10px] sm:text-[11px] font-medium text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                  You
+                </span>
               </div>
             )}
 
@@ -1141,8 +1080,10 @@ export function InstantWebRTCSession({
                     type="button"
                     size="icon"
                     variant="ghost"
-                    onClick={toggleAudio}
-                    aria-label={isAudioEnabled ? "Mute Microphone" : "Unmute Microphone"}
+                    onClick={() => void toggleAudio()}
+                    aria-label={
+                      isAudioEnabled ? "Mute Microphone" : "Unmute Microphone"
+                    }
                     className={`h-10 w-10 sm:h-11 sm:w-11 rounded-full shrink-0 transition-all duration-150 ${
                       isAudioEnabled
                         ? "bg-white/15 text-white hover:bg-white/25 hover:text-white"
@@ -1167,8 +1108,10 @@ export function InstantWebRTCSession({
                     type="button"
                     size="icon"
                     variant="ghost"
-                    onClick={toggleVideo}
-                    aria-label={isVideoEnabled ? "Turn Camera Off" : "Turn Camera On"}
+                    onClick={() => void toggleVideo()}
+                    aria-label={
+                      isVideoEnabled ? "Turn Camera Off" : "Turn Camera On"
+                    }
                     className={`h-10 w-10 sm:h-11 sm:w-11 rounded-full shrink-0 transition-all duration-150 ${
                       isVideoEnabled
                         ? "bg-white/15 text-white hover:bg-white/25 hover:text-white"
@@ -1193,8 +1136,10 @@ export function InstantWebRTCSession({
                     type="button"
                     size="icon"
                     variant="ghost"
-                    onClick={toggleScreenShare}
-                    aria-label={isScreenSharing ? "Stop Screen Share" : "Share Screen"}
+                    onClick={() => void toggleScreenShare()}
+                    aria-label={
+                      isScreenSharing ? "Stop Screen Share" : "Share Screen"
+                    }
                     className={`h-10 w-10 sm:h-11 sm:w-11 rounded-full shrink-0 transition-all duration-150 ${
                       isScreenSharing
                         ? "bg-sky-500 text-white hover:bg-sky-600 hover:text-white"
@@ -1289,88 +1234,71 @@ export function InstantWebRTCSession({
         </div>
 
         {/* Participants */}
-        <div className="flex flex-col border-b border-white/[0.08] p-4 shrink-0 bg-[#181c24]">
+        <div className="flex flex-col border-b border-white/[0.08] p-4 shrink-0 bg-[#181c24] max-h-[42%] overflow-y-auto">
           <div className="flex items-center justify-between mb-3">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Participants ({participantCount}/2)
+              Participants ({totalCount}/{maxParticipants})
             </h2>
             <span className="text-[11px] text-slate-500 truncate max-w-[160px]">
               {meetingTitle}
             </span>
           </div>
-          <div className="flex flex-col gap-2.5">
-            <div className="flex items-center justify-between p-3 rounded-2xl bg-white/[0.04] border border-white/[0.06]">
-              <div className="flex items-center gap-3 min-w-0">
-                <Avatar className="h-8 w-8 shrink-0">
-                  {localParticipantImage ? (
-                    <AvatarImage
-                      src={localParticipantImage}
-                      alt={localParticipantName}
-                      draggable={false}
-                    />
-                  ) : null}
-                  <AvatarFallback className="bg-[#44666C] text-white text-sm font-medium">
-                    {localParticipantName.charAt(0).toUpperCase()}
-                  </AvatarFallback>
-                </Avatar>
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-white truncate">
-                    {localParticipantName}
-                    <span className="text-slate-400 text-xs ml-1.5">(You)</span>
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 shrink-0">
-                {isAudioEnabled ? (
-                  <Mic className="w-4 h-4 text-[#7eb8aa]" />
-                ) : (
-                  <MicOff className="w-4 h-4 text-red-400" />
-                )}
-                {isVideoEnabled ? (
-                  <Video className="w-4 h-4 text-[#7eb8aa]" />
-                ) : (
-                  <VideoOff className="w-4 h-4 text-red-400" />
-                )}
-              </div>
-            </div>
-
-            {remotePeer ? (
-              <div className="flex items-center justify-between p-3 rounded-2xl bg-white/[0.04] border border-white/[0.06]">
+          <div className="flex flex-col gap-2">
+            {allParticipants.map((p) => (
+              <div
+                key={`list-${p.identity}`}
+                className={`flex items-center justify-between p-2.5 rounded-2xl bg-white/[0.04] border ${
+                  p.isSpeaking
+                    ? "border-[#7eb8aa]/50"
+                    : "border-white/[0.06]"
+                }`}
+              >
                 <div className="flex items-center gap-3 min-w-0">
                   <Avatar className="h-8 w-8 shrink-0">
-                    {remoteImage ? (
+                    {p.avatarUrl ? (
                       <AvatarImage
-                        src={remoteImage}
-                        alt={remoteName}
+                        src={p.avatarUrl}
+                        alt={p.name}
                         draggable={false}
                       />
                     ) : null}
-                    <AvatarFallback className="bg-[#2d4a52] text-white text-sm font-medium">
-                      {remoteName.charAt(0).toUpperCase()}
+                    <AvatarFallback
+                      className={`${
+                        p.isLocal ? "bg-[#44666C]" : "bg-[#2d4a52]"
+                      } text-white text-sm font-medium`}
+                    >
+                      {p.name.charAt(0).toUpperCase()}
                     </AvatarFallback>
                   </Avatar>
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-stone-200">
-                      {remoteName}
+                    <p className="text-sm font-medium text-white truncate">
+                      {p.name}
+                      {p.isLocal && (
+                        <span className="text-slate-400 text-xs ml-1.5">
+                          (You)
+                        </span>
+                      )}
                     </p>
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                  {remoteAudioEnabled ? (
+                  {p.isMicEnabled ? (
                     <Mic className="w-4 h-4 text-[#7eb8aa]" />
                   ) : (
                     <MicOff className="w-4 h-4 text-red-400" />
                   )}
-                  {remoteVideoEnabled ? (
+                  {p.isCameraEnabled ? (
                     <Video className="w-4 h-4 text-[#7eb8aa]" />
                   ) : (
                     <VideoOff className="w-4 h-4 text-red-400" />
                   )}
                 </div>
               </div>
-            ) : (
+            ))}
+
+            {remoteParticipants.length === 0 && (
               <div className="flex items-center justify-between p-3 rounded-2xl border border-dashed border-white/10 text-slate-500 text-xs">
-                <span>Waiting for 2nd participant…</span>
+                <span>Waiting for others to join…</span>
                 <Button
                   type="button"
                   variant="link"
@@ -1454,7 +1382,8 @@ export function InstantWebRTCSession({
               Leave Session?
             </AlertDialogTitle>
             <AlertDialogDescription className="text-sm text-stone-400 leading-relaxed">
-              Are you sure you want to leave this 1:1 video session? You can rejoin using the same link while it remains active.
+              Are you sure you want to leave this video session? You can rejoin
+              using the same link while it remains active.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="bg-transparent border-t-0 mx-0 mb-0 p-0 pt-2 sm:flex-row gap-3">
@@ -1463,6 +1392,7 @@ export function InstantWebRTCSession({
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
+                isLeavingRef.current = true;
                 setShowLeaveConfirm(false);
                 onLeave();
               }}
@@ -1478,7 +1408,7 @@ export function InstantWebRTCSession({
       {showSettings && (
         <DeviceSettingsModal
           onClose={() => setShowSettings(false)}
-          onDeviceChange={handleDeviceChange}
+          onDeviceChange={(id, kind) => void handleDeviceChange(id, kind)}
           selectedAudioInput={selectedAudioInput}
           selectedVideoInput={selectedVideoInput}
           selectedAudioOutput={selectedAudioOutput}
@@ -1505,13 +1435,16 @@ export function InstantWebRTCSession({
               Session Ended
             </DialogTitle>
             <DialogDescription className="text-sm text-stone-400 leading-relaxed">
-              {meetingEndedMessage || "This 1:1 video session has ended."}
+              {meetingEndedMessage || "This video session has ended."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="sm:justify-center pt-2">
             <Button
               type="button"
-              onClick={onLeave}
+              onClick={() => {
+                isLeavingRef.current = true;
+                onLeave();
+              }}
               className="w-full h-10 rounded-xl bg-[#44666C] text-sm font-semibold text-white hover:bg-[#365a62]"
             >
               Exit Session
