@@ -1,7 +1,10 @@
 import {
   Check,
+  ChevronLeft,
+  ChevronRight,
   Clock,
   Copy,
+  Eye,
   LogOut,
   Maximize2,
   MessageSquare,
@@ -12,6 +15,7 @@ import {
   PhoneOff,
   Pin,
   PinOff,
+  Search,
   Send,
   SlidersHorizontal,
   Video,
@@ -75,6 +79,8 @@ interface ParticipantViewModel {
   audioTrack?: Track;
   screenAudioTrack?: Track;
 }
+
+const GRID_PAGE_SIZE = 4;
 
 type StageTarget = {
   identity: string;
@@ -408,6 +414,8 @@ export function InstantWebRTCSession({
   const dragStart = useRef({ x: 0, y: 0 });
   const [pinnedTarget, setPinnedTarget] = useState<StageTarget | null>(null);
   const [expandedTarget, setExpandedTarget] = useState<StageTarget | null>(null);
+  const [gridPage, setGridPage] = useState(0);
+  const [participantSearch, setParticipantSearch] = useState("");
 
   const formatTimer = (totalSecs: number) => {
     const hrs = Math.floor(totalSecs / 3600);
@@ -1042,14 +1050,42 @@ export function InstantWebRTCSession({
     ? allParticipants.find((p) => p.identity === expandedTarget.identity)
     : undefined;
 
+  const totalGridPages = Math.max(
+    1,
+    Math.ceil(allParticipants.length / GRID_PAGE_SIZE),
+  );
+  const safeGridPage = Math.min(gridPage, totalGridPages - 1);
+  const visibleGridParticipants = allParticipants.slice(
+    safeGridPage * GRID_PAGE_SIZE,
+    (safeGridPage + 1) * GRID_PAGE_SIZE,
+  );
+
+  const normalizedSearch = participantSearch.trim().toLowerCase();
+  const filteredParticipants = normalizedSearch
+    ? allParticipants.filter((p) => {
+        const searchable = p.isLocal ? `${p.name} you` : p.name;
+        return searchable.toLowerCase().includes(normalizedSearch);
+      })
+    : allParticipants;
+
+  const viewParticipantFromList = (p: ParticipantViewModel) => {
+    const idx = allParticipants.findIndex(
+      (item) => item.identity === p.identity,
+    );
+    if (idx >= 0) {
+      setGridPage(Math.floor(idx / GRID_PAGE_SIZE));
+    }
+    setPinnedTarget({
+      identity: p.identity,
+      kind: p.screenTrack ? "screen" : "camera",
+    });
+    setShowMobileChat(false);
+  };
+
   const gridColsClass =
-    totalCount <= 2
+    visibleGridParticipants.length <= 1
       ? "grid-cols-1"
-      : totalCount <= 4
-        ? "grid-cols-1 sm:grid-cols-2"
-        : totalCount <= 6
-          ? "grid-cols-2 md:grid-cols-3"
-          : "grid-cols-2 md:grid-cols-3 xl:grid-cols-4";
+      : "grid-cols-1 sm:grid-cols-2";
 
   return (
     <div className="relative flex flex-1 flex-col lg:flex-row overflow-hidden bg-[#14181f] select-none">
@@ -1433,16 +1469,55 @@ export function InstantWebRTCSession({
                 />
               </div>
             ) : (
-              /* Multi-participant Grid (3 to N participants, including local tile) */
-              <div className="w-full h-full overflow-y-auto p-2.5 sm:p-3.5 pb-20 sm:pb-24">
+              /* Multi-participant Paginated Grid (max 4 participants per page) */
+              <div className="relative w-full h-full overflow-y-auto p-2.5 sm:p-3.5 pb-20 sm:pb-24">
+                {totalGridPages > 1 && (
+                  <div className="sticky top-0 z-20 mb-2.5 flex justify-center pointer-events-none">
+                    <div className="pointer-events-auto inline-flex items-center gap-1.5 rounded-full bg-black/65 backdrop-blur-md border border-white/15 px-2.5 py-1 text-xs font-medium text-white shadow-lg">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setGridPage((prev) =>
+                            Math.max(0, Math.min(prev, totalGridPages - 1) - 1),
+                          )
+                        }
+                        disabled={safeGridPage === 0}
+                        aria-label="Previous participants page"
+                        className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-white/15 disabled:opacity-35 disabled:pointer-events-none transition-colors"
+                      >
+                        <ChevronLeft className="h-3.5 w-3.5" />
+                      </button>
+                      <span className="px-1.5 text-[11px] text-stone-200 tabular-nums">
+                        {safeGridPage + 1} / {totalGridPages}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setGridPage((prev) =>
+                            Math.min(
+                              totalGridPages - 1,
+                              Math.min(prev, totalGridPages - 1) + 1,
+                            ),
+                          )
+                        }
+                        disabled={safeGridPage >= totalGridPages - 1}
+                        aria-label="Next participants page"
+                        className="flex h-6 w-6 items-center justify-center rounded-full hover:bg-white/15 disabled:opacity-35 disabled:pointer-events-none transition-colors"
+                      >
+                        <ChevronRight className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 <div
                   className={`grid ${gridColsClass} gap-2.5 sm:gap-3.5 w-full ${
-                    totalCount <= 6
-                      ? "h-full auto-rows-fr"
-                      : "auto-rows-[200px] sm:auto-rows-[230px]"
+                    totalGridPages > 1
+                      ? "h-[calc(100%-2.5rem)] auto-rows-fr"
+                      : "h-full auto-rows-fr"
                   }`}
                 >
-                  {allParticipants.map((p) => (
+                  {visibleGridParticipants.map((p) => (
                     <div
                       key={p.identity}
                       className="min-h-[180px] sm:min-h-0 h-full"
@@ -1466,6 +1541,40 @@ export function InstantWebRTCSession({
                     </div>
                   ))}
                 </div>
+
+                {totalGridPages > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGridPage((prev) =>
+                          Math.max(0, Math.min(prev, totalGridPages - 1) - 1),
+                        )
+                      }
+                      disabled={safeGridPage === 0}
+                      aria-label="Previous page"
+                      className="absolute left-3 top-1/2 -translate-y-1/2 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-white shadow-xl hover:bg-black/85 disabled:opacity-25 disabled:pointer-events-none transition-all"
+                    >
+                      <ChevronLeft className="h-5 w-5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setGridPage((prev) =>
+                          Math.min(
+                            totalGridPages - 1,
+                            Math.min(prev, totalGridPages - 1) + 1,
+                          ),
+                        )
+                      }
+                      disabled={safeGridPage >= totalGridPages - 1}
+                      aria-label="Next page"
+                      className="absolute right-3 top-1/2 -translate-y-1/2 z-20 flex h-10 w-10 items-center justify-center rounded-full bg-black/65 backdrop-blur-md border border-white/15 text-white shadow-xl hover:bg-black/85 disabled:opacity-25 disabled:pointer-events-none transition-all"
+                    >
+                      <ChevronRight className="h-5 w-5" />
+                    </button>
+                  </>
+                )}
               </div>
             )}
 
@@ -1702,8 +1811,8 @@ export function InstantWebRTCSession({
         </div>
 
         {/* Participants */}
-        <div className="flex flex-col border-b border-white/[0.08] p-4 shrink-0 bg-[#181c24] max-h-[42%] overflow-y-auto">
-          <div className="flex items-center justify-between mb-3">
+        <div className="flex flex-col border-b border-white/[0.08] p-4 shrink-0 bg-[#181c24] max-h-[45%] overflow-y-auto">
+          <div className="flex items-center justify-between mb-2.5">
             <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-400">
               Participants ({totalCount}/{maxParticipants})
             </h2>
@@ -1711,17 +1820,43 @@ export function InstantWebRTCSession({
               {meetingTitle}
             </span>
           </div>
+          <div className="relative mb-3">
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
+            <Input
+              type="text"
+              value={participantSearch}
+              onChange={(e) => setParticipantSearch(e.target.value)}
+              placeholder="Search participants…"
+              aria-label="Search participants"
+              className="h-8.5 w-full rounded-xl bg-white/[0.05] border-white/10 pl-8 pr-8 text-xs text-white placeholder:text-slate-500 focus-visible:border-white/25 select-text"
+            />
+            {participantSearch && (
+              <button
+                type="button"
+                onClick={() => setParticipantSearch("")}
+                aria-label="Clear participant search"
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
           <div className="flex flex-col gap-2">
-            {allParticipants.map((p) => (
+            {filteredParticipants.map((p) => (
               <div
                 key={`list-${p.identity}`}
-                className={`flex items-center justify-between p-2.5 rounded-2xl bg-white/[0.04] border ${
+                className={`flex items-center justify-between gap-2 p-2.5 rounded-2xl bg-white/[0.04] border ${
                   p.isSpeaking
                     ? "border-[#7eb8aa]/50"
                     : "border-white/[0.06]"
                 }`}
               >
-                <div className="flex items-center gap-3 min-w-0">
+                <button
+                  type="button"
+                  onClick={() => viewParticipantFromList(p)}
+                  title={`View ${p.isLocal ? "your video" : p.name}`}
+                  className="flex items-center gap-3 min-w-0 flex-1 text-left hover:opacity-90 transition-opacity"
+                >
                   <Avatar className="h-8 w-8 shrink-0">
                     {p.avatarUrl ? (
                       <AvatarImage
@@ -1748,8 +1883,17 @@ export function InstantWebRTCSession({
                       )}
                     </p>
                   </div>
-                </div>
+                </button>
                 <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => viewParticipantFromList(p)}
+                    title={`View ${p.isLocal ? "your video" : p.name}`}
+                    aria-label={`View ${p.name}`}
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] border border-white/10 text-slate-300 hover:bg-[#44666C]/50 hover:text-white transition-colors"
+                  >
+                    <Eye className="w-3.5 h-3.5" />
+                  </button>
                   {p.screenTrack && (
                     <button
                       type="button"
@@ -1826,6 +1970,21 @@ export function InstantWebRTCSession({
                 </div>
               </div>
             ))}
+
+            {filteredParticipants.length === 0 && (
+              <div className="flex items-center justify-between p-3 rounded-2xl border border-dashed border-white/10 text-slate-400 text-xs">
+                <span className="truncate">
+                  No participants matching &ldquo;{participantSearch.trim()}&rdquo;
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setParticipantSearch("")}
+                  className="shrink-0 ml-2 text-[#7eb8aa] font-medium hover:underline"
+                >
+                  Clear
+                </button>
+              </div>
+            )}
 
             {remoteParticipants.length === 0 && (
               <div className="flex items-center justify-between p-3 rounded-2xl border border-dashed border-white/10 text-slate-500 text-xs">
