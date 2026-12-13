@@ -2,11 +2,15 @@ import {
   Bell,
   Clock,
   LogOut,
+  Maximize2,
   MessageSquare,
   Mic,
   MicOff,
+  Minimize2,
   MonitorUp,
   PhoneOff,
+  Pin,
+  PinOff,
   Send,
   SlidersHorizontal,
   Video,
@@ -94,8 +98,16 @@ export function WebRTCSession({
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
 
   const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [localScreenStream, setLocalScreenStream] =
+    useState<MediaStream | null>(null);
   const [remoteScreenStream, setRemoteScreenStream] =
     useState<MediaStream | null>(null);
+  const [pinnedView, setPinnedView] = useState<
+    "remote" | "local" | "remoteScreen" | "localScreen" | null
+  >(null);
+  const [expandedView, setExpandedView] = useState<
+    "remote" | "local" | "remoteScreen" | "localScreen" | null
+  >(null);
   const screenSenderRef = useRef<RTCRtpSender | null>(null);
   const localScreenStreamRef = useRef<MediaStream | null>(null);
   const isScreenSharingRef = useRef(false);
@@ -808,12 +820,18 @@ export function WebRTCSession({
     selectedVideoInput,
   ]); // Note: re-running on device change is handled separately below
 
-  // Apply remote stream (re-runs when remoteScreenStream clears and remoteVideoRef remounts)
+  // Apply remote stream (re-runs when remoteScreenStream or pinnedView changes and remoteVideoRef remounts)
   useEffect(() => {
     if (remoteVideoRef.current && remoteStream) {
       remoteVideoRef.current.srcObject = remoteStream;
     }
-  }, [remoteStream, remoteScreenStream]);
+  }, [remoteStream, remoteScreenStream, pinnedView]);
+
+  useEffect(() => {
+    if (localVideoRef.current && localStream) {
+      localVideoRef.current.srcObject = localStream;
+    }
+  }, [localStream, pinnedView]);
 
   // Set audio output
   useEffect(() => {
@@ -827,7 +845,7 @@ export function WebRTCSession({
         });
       }
     }
-  }, [selectedAudioOutput, remoteStream, remoteScreenStream]);
+  }, [selectedAudioOutput, remoteStream, remoteScreenStream, pinnedView]);
 
   // Handle Device Change
   const handleDeviceChange = async (
@@ -951,6 +969,7 @@ export function WebRTCSession({
 
     isScreenSharingRef.current = false;
     setIsScreenSharing(false);
+    setLocalScreenStream(null);
     activeSocket?.emit("screen-share-stopped", { roomId: appointmentId, userId });
 
     if (pc && pc.signalingState === "stable") {
@@ -1003,6 +1022,7 @@ export function WebRTCSession({
 
       isScreenSharingRef.current = true;
       setIsScreenSharing(true);
+      setLocalScreenStream(screenStream);
 
       const activeSocket = socketRef.current;
       activeSocket?.emit("screen-share-started", {
@@ -1034,6 +1054,50 @@ export function WebRTCSession({
       isTogglingScreenShareRef.current = false;
     }
   };
+
+  const isViewAvailable = (
+    view: "remote" | "local" | "remoteScreen" | "localScreen" | null,
+  ) => {
+    if (view === "remote") return Boolean(remoteStream);
+    if (view === "local") return Boolean(localStream);
+    if (view === "remoteScreen") return Boolean(remoteScreenStream);
+    if (view === "localScreen") return Boolean(localScreenStream);
+    return false;
+  };
+
+  useEffect(() => {
+    if (pinnedView && !isViewAvailable(pinnedView)) {
+      setPinnedView(null);
+    }
+    if (expandedView && !isViewAvailable(expandedView)) {
+      setExpandedView(null);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [remoteStream, localStream, remoteScreenStream, localScreenStream]);
+
+  useEffect(() => {
+    if (!expandedView) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExpandedView(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [expandedView]);
+
+  const togglePinView = (
+    view: "remote" | "local" | "remoteScreen" | "localScreen",
+  ) => {
+    setPinnedView((prev) => (prev === view ? null : view));
+  };
+
+  const activeMainView: "remote" | "local" | "remoteScreen" | "localScreen" | null =
+    pinnedView && isViewAvailable(pinnedView)
+      ? pinnedView
+      : remoteScreenStream
+        ? "remoteScreen"
+        : remoteStream
+          ? "remote"
+          : null;
 
   const handleNotifyPeer = async () => {
     if (isNotifying) return;
@@ -1258,15 +1322,34 @@ export function WebRTCSession({
         </Card>
       )}
 
+      {/* Keep remote audio playing if remote camera/screen is not rendered in main stage or PIP */}
+      {remoteStream &&
+        activeMainView !== "remote" &&
+        activeMainView !== "remoteScreen" && (
+          <audio
+            autoPlay
+            playsInline
+            className="hidden"
+            ref={(el) => {
+              if (el && el.srcObject !== remoteStream) {
+                el.srcObject = remoteStream;
+              }
+            }}
+          />
+        )}
+
       {/* Video Area (70%) */}
       <div className="relative flex flex-col flex-1 lg:w-[70%] h-full shrink-0 p-2 sm:p-3 lg:p-4">
         {/* Remote Video Container */}
         <div className="flex-1 flex items-center justify-center relative w-full h-full">
           <div
             ref={remoteContainerRef}
-            className="relative bg-[#1a1f28] border border-white/[0.08] rounded-2xl sm:rounded-3xl overflow-hidden w-full h-full shadow-[0_20px_50px_rgba(0,0,0,0.45)]"
+            onDoubleClick={() => {
+              if (activeMainView) setExpandedView(activeMainView);
+            }}
+            className="group relative bg-[#1a1f28] border border-white/[0.08] rounded-2xl sm:rounded-3xl overflow-hidden w-full h-full shadow-[0_20px_50px_rgba(0,0,0,0.45)]"
           >
-            {remoteScreenStream ? (
+            {activeMainView === "remoteScreen" && remoteScreenStream ? (
               <video
                 autoPlay
                 playsInline
@@ -1277,7 +1360,55 @@ export function WebRTCSession({
                   }
                 }}
               />
-            ) : remoteStream ? (
+            ) : activeMainView === "localScreen" && localScreenStream ? (
+              <video
+                autoPlay
+                playsInline
+                muted
+                className="w-full h-full object-contain bg-[#11151c]"
+                ref={(el) => {
+                  if (el && el.srcObject !== localScreenStream) {
+                    el.srcObject = localScreenStream;
+                  }
+                }}
+              />
+            ) : activeMainView === "local" && localStream ? (
+              <>
+                <video
+                  ref={localVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  className="w-full h-full object-cover mirror"
+                  style={{ transform: "scaleX(-1)" }}
+                />
+                {!isVideoEnabled && (
+                  <div className="absolute inset-0 flex items-center justify-center bg-[#181d26]">
+                    <div className="flex flex-col items-center gap-3">
+                      <Avatar className="h-20 w-20 ring-1 ring-white/15">
+                        {localParticipantImage ? (
+                          <AvatarImage
+                            src={localParticipantImage}
+                            alt={localParticipantName}
+                            draggable={false}
+                          />
+                        ) : null}
+                        <AvatarFallback className="bg-[#44666C]/35 text-2xl font-semibold text-[#9ad0c2]">
+                          {localParticipantName.charAt(0).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <p className="text-sm font-medium text-white">
+                        {localParticipantName} (You)
+                      </p>
+                      <p className="text-xs text-slate-400 flex items-center gap-1.5">
+                        <VideoOff className="h-3.5 w-3.5" />
+                        Camera off
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </>
+            ) : activeMainView === "remote" && remoteStream ? (
               <>
                 <video
                   ref={remoteVideoRef}
@@ -1336,68 +1467,176 @@ export function WebRTCSession({
               </div>
             )}
 
-            {remoteStream && (
-              <span className="pointer-events-none absolute top-3.5 left-4 z-10 text-xs sm:text-sm font-medium text-white drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
-                {remoteParticipantName}
-              </span>
-            )}
-
-            {remoteStream && !remoteAudioEnabled && (
-              <div className="absolute top-3.5 right-4 z-10 flex items-center justify-center h-8 w-8 rounded-full bg-[#d93025]/90 backdrop-blur-md shadow-md">
-                <MicOff className="h-4 w-4 text-white" />
-              </div>
-            )}
-
-            {/* Local Video PIP */}
-            <div
-              className="absolute z-40 w-28 sm:w-44 md:w-48 aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-[#181d26]/90 backdrop-blur-md cursor-move touch-none"
-              style={{
-                left: `${pipPos.x}px`,
-                top: `${pipPos.y}px`,
-                resize: "both",
-              }}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-            >
-              <video
-                ref={localVideoRef}
-                autoPlay
-                playsInline
-                muted
-                className="w-full h-full object-cover mirror"
-                style={{ transform: "scaleX(-1)" }}
-              />
-              {!isVideoEnabled && (
-                <div className="absolute inset-0 flex items-center justify-center bg-[#181d26]/95">
-                  <VideoOff className="w-5 h-5 sm:w-7 sm:h-7 text-slate-400" />
+            {activeMainView && (
+              <>
+                <div className="pointer-events-none absolute top-3.5 left-4 z-10 flex items-center gap-2">
+                  <span className="rounded-full bg-black/55 backdrop-blur-md px-3 py-1 text-xs sm:text-sm font-medium text-white shadow">
+                    {activeMainView === "remoteScreen"
+                      ? `${remoteParticipantName}'s screen`
+                      : activeMainView === "localScreen"
+                        ? "Your screen"
+                        : activeMainView === "local"
+                          ? `${localParticipantName} (You)`
+                          : remoteParticipantName}
+                  </span>
+                  {pinnedView === activeMainView && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/90 px-2.5 py-0.5 text-[10px] font-semibold text-white shadow">
+                      <Pin className="h-3 w-3" />
+                      Pinned
+                    </span>
+                  )}
                 </div>
-              )}
-              <span className="pointer-events-none absolute bottom-1.5 left-2.5 text-[10px] sm:text-[11px] font-medium text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
-                You
-              </span>
-            </div>
 
-            {/* Remote Camera PIP (only shown if remote is screen sharing) */}
-            {remoteScreenStream && remoteStream && (
-              <div className="absolute z-30 w-28 sm:w-44 aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-[#181d26]/90 top-4 left-4">
+                <div className="absolute top-3.5 right-4 z-20 flex items-center gap-1.5">
+                  {remoteStream &&
+                    activeMainView === "remote" &&
+                    !remoteAudioEnabled && (
+                      <div className="flex items-center justify-center h-8 w-8 rounded-full bg-[#d93025]/90 backdrop-blur-md shadow-md">
+                        <MicOff className="h-4 w-4 text-white" />
+                      </div>
+                    )}
+                  <button
+                    type="button"
+                    onClick={() => togglePinView(activeMainView)}
+                    title={
+                      pinnedView === activeMainView ? "Unpin" : "Pin to stage"
+                    }
+                    aria-label={
+                      pinnedView === activeMainView ? "Unpin" : "Pin to stage"
+                    }
+                    className={`flex h-8 w-8 items-center justify-center rounded-full backdrop-blur-md border transition-colors ${
+                      pinnedView === activeMainView
+                        ? "bg-sky-500/90 border-sky-300/40 text-white"
+                        : "bg-black/55 border-white/15 text-white/90 hover:bg-black/80"
+                    }`}
+                  >
+                    {pinnedView === activeMainView ? (
+                      <PinOff className="h-4 w-4" />
+                    ) : (
+                      <Pin className="h-4 w-4" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setExpandedView(activeMainView)}
+                    title="Expand"
+                    aria-label="Expand"
+                    className="flex h-8 w-8 items-center justify-center rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white/90 hover:bg-black/80 transition-colors"
+                  >
+                    <Maximize2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </>
+            )}
+
+            {/* Local Video PIP (hidden when local camera is already pinned to main stage) */}
+            {activeMainView !== "local" && (
+              <div
+                onDoubleClick={() => setExpandedView("local")}
+                className="group absolute z-40 w-28 sm:w-44 md:w-48 aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-[#181d26]/90 backdrop-blur-md cursor-move touch-none"
+                style={{
+                  left: `${pipPos.x}px`,
+                  top: `${pipPos.y}px`,
+                  resize: "both",
+                }}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+              >
                 <video
+                  ref={localVideoRef}
                   autoPlay
                   playsInline
-                  className={`w-full h-full object-cover ${!remoteVideoEnabled ? "opacity-0" : "opacity-100"}`}
-                  ref={(el) => {
-                    if (el && el.srcObject !== remoteStream) {
-                      el.srcObject = remoteStream;
-                    }
-                  }}
+                  muted
+                  className="w-full h-full object-cover mirror"
+                  style={{ transform: "scaleX(-1)" }}
                 />
-                {!remoteVideoEnabled && (
+                {!isVideoEnabled && (
                   <div className="absolute inset-0 flex items-center justify-center bg-[#181d26]/95">
-                    <VideoOff className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400" />
+                    <VideoOff className="w-5 h-5 sm:w-7 sm:h-7 text-slate-400" />
                   </div>
                 )}
+                <div className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      togglePinView("local");
+                    }}
+                    title="Pin your video"
+                    aria-label="Pin your video"
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-white hover:bg-black/80"
+                  >
+                    <Pin className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setExpandedView("local");
+                    }}
+                    title="Expand your video"
+                    aria-label="Expand your video"
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-white hover:bg-black/80"
+                  >
+                    <Maximize2 className="h-3 w-3" />
+                  </button>
+                </div>
+                <span className="pointer-events-none absolute bottom-1.5 left-2.5 text-[10px] sm:text-[11px] font-medium text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                  You
+                </span>
               </div>
             )}
+
+            {/* Remote Camera PIP (shown when remote screen share or local camera is on the main stage) */}
+            {remoteStream &&
+              (activeMainView === "remoteScreen" ||
+                activeMainView === "local" ||
+                activeMainView === "localScreen") && (
+                <div
+                  onDoubleClick={() => setExpandedView("remote")}
+                  className="group absolute z-30 w-28 sm:w-44 aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-[#181d26]/90 top-14 left-4"
+                >
+                  <video
+                    autoPlay
+                    playsInline
+                    className={`w-full h-full object-cover ${!remoteVideoEnabled ? "opacity-0" : "opacity-100"}`}
+                    ref={(el) => {
+                      if (el && el.srcObject !== remoteStream) {
+                        el.srcObject = remoteStream;
+                      }
+                    }}
+                  />
+                  {!remoteVideoEnabled && (
+                    <div className="absolute inset-0 flex items-center justify-center bg-[#181d26]/95">
+                      <VideoOff className="w-5 h-5 sm:w-6 sm:h-6 text-slate-400" />
+                    </div>
+                  )}
+                  <div className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                    <button
+                      type="button"
+                      onClick={() => togglePinView("remote")}
+                      title="Pin remote video"
+                      aria-label="Pin remote video"
+                      className="flex h-6 w-6 items-center justify-center rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-white hover:bg-black/80"
+                    >
+                      <Pin className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setExpandedView("remote")}
+                      title="Expand remote video"
+                      aria-label="Expand remote video"
+                      className="flex h-6 w-6 items-center justify-center rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-white hover:bg-black/80"
+                    >
+                      <Maximize2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                  <span className="pointer-events-none absolute bottom-1 left-2 truncate max-w-[85%] text-[10px] font-medium text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
+                    {remoteParticipantName}
+                  </span>
+                </div>
+              )}
 
             {/* Floating Glass Pill Controls Bar */}
             <div className="absolute bottom-3.5 sm:bottom-5 left-1/2 -translate-x-1/2 z-30 flex items-center gap-1.5 sm:gap-2 rounded-full bg-[#141820]/60 p-1.5 sm:p-2 shadow-[0_12px_40px_rgba(0,0,0,0.45)] backdrop-blur-2xl border border-white/15 max-w-[calc(100%-1.5rem)] justify-center overflow-x-auto whitespace-nowrap">
@@ -1605,7 +1844,57 @@ export function WebRTCSession({
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 shrink-0">
+                {localScreenStream && (
+                  <button
+                    type="button"
+                    onClick={() => togglePinView("localScreen")}
+                    title={
+                      pinnedView === "localScreen"
+                        ? "Unpin your screen share"
+                        : "Pin your screen share"
+                    }
+                    className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
+                      pinnedView === "localScreen"
+                        ? "bg-sky-500/80 border-sky-400/50 text-white"
+                        : "bg-white/[0.06] border-white/10 text-slate-300 hover:bg-white/15 hover:text-white"
+                    }`}
+                  >
+                    <MonitorUp className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                {localStream && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => togglePinView("local")}
+                      title={
+                        pinnedView === "local" ? "Unpin video" : "Pin video"
+                      }
+                      className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
+                        pinnedView === "local"
+                          ? "bg-sky-500/80 border-sky-400/50 text-white"
+                          : "bg-white/[0.06] border-white/10 text-slate-300 hover:bg-white/15 hover:text-white"
+                      }`}
+                    >
+                      {pinnedView === "local" ? (
+                        <PinOff className="w-3.5 h-3.5" />
+                      ) : (
+                        <Pin className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedView(localScreenStream ? "localScreen" : "local")
+                      }
+                      title="Expand"
+                      className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] border border-white/10 text-slate-300 hover:bg-white/15 hover:text-white transition-colors"
+                    >
+                      <Maximize2 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
                 {isAudioEnabled ? (
                   <Mic className="w-4 h-4 text-[#7eb8aa]" />
                 ) : (
@@ -1639,7 +1928,59 @@ export function WebRTCSession({
                   </span>
                 </div>
               </div>
-              <div className="flex items-center gap-2 shrink-0">
+              <div className="flex items-center gap-1.5 shrink-0">
+                {remoteScreenStream && (
+                  <button
+                    type="button"
+                    onClick={() => togglePinView("remoteScreen")}
+                    title={
+                      pinnedView === "remoteScreen"
+                        ? "Unpin screen share"
+                        : "Pin screen share"
+                    }
+                    className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
+                      pinnedView === "remoteScreen"
+                        ? "bg-sky-500/80 border-sky-400/50 text-white"
+                        : "bg-white/[0.06] border-white/10 text-slate-300 hover:bg-white/15 hover:text-white"
+                    }`}
+                  >
+                    <MonitorUp className="w-3.5 h-3.5" />
+                  </button>
+                )}
+                {remoteStream && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => togglePinView("remote")}
+                      title={
+                        pinnedView === "remote" ? "Unpin video" : "Pin video"
+                      }
+                      className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
+                        pinnedView === "remote"
+                          ? "bg-sky-500/80 border-sky-400/50 text-white"
+                          : "bg-white/[0.06] border-white/10 text-slate-300 hover:bg-white/15 hover:text-white"
+                      }`}
+                    >
+                      {pinnedView === "remote" ? (
+                        <PinOff className="w-3.5 h-3.5" />
+                      ) : (
+                        <Pin className="w-3.5 h-3.5" />
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedView(
+                          remoteScreenStream ? "remoteScreen" : "remote",
+                        )
+                      }
+                      title="Expand"
+                      className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] border border-white/10 text-slate-300 hover:bg-white/15 hover:text-white transition-colors"
+                    >
+                      <Maximize2 className="w-3.5 h-3.5" />
+                    </button>
+                  </>
+                )}
                 {remoteAudioEnabled ? (
                   <Mic className="w-4 h-4 text-[#7eb8aa]" />
                 ) : (
@@ -1711,6 +2052,209 @@ export function WebRTCSession({
           </div>
         </div>
       </div>
+
+      {/* Expanded Fullscreen View */}
+      {expandedView && isViewAvailable(expandedView) && (
+        <div className="fixed inset-0 z-[220] flex flex-col bg-[#0d1117]">
+          <div className="absolute top-4 left-4 right-4 z-20 flex items-center justify-between gap-3 pointer-events-none">
+            <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-black/65 backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-xs sm:text-sm font-medium text-white shadow-lg">
+              {expandedView === "remoteScreen" || expandedView === "localScreen" ? (
+                <MonitorUp className="h-4 w-4 text-[#7eb8aa]" />
+              ) : (
+                <Video className="h-4 w-4 text-[#7eb8aa]" />
+              )}
+              <span>
+                {expandedView === "remoteScreen"
+                  ? `${remoteParticipantName}'s screen`
+                  : expandedView === "localScreen"
+                    ? "Your screen"
+                    : expandedView === "local"
+                      ? `${localParticipantName} (You)`
+                      : remoteParticipantName}
+              </span>
+              {pinnedView === expandedView && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/85 px-2 py-0.5 text-[10px] font-semibold">
+                  <Pin className="h-2.5 w-2.5" />
+                  Pinned
+                </span>
+              )}
+            </div>
+
+            <div className="pointer-events-auto flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => togglePinView(expandedView)}
+                className={`rounded-full border px-3.5 text-xs font-medium backdrop-blur-md ${
+                  pinnedView === expandedView
+                    ? "bg-sky-500/90 border-sky-300/40 text-white hover:bg-sky-600"
+                    : "bg-black/65 border-white/15 text-white hover:bg-black/80"
+                }`}
+              >
+                {pinnedView === expandedView ? (
+                  <>
+                    <PinOff className="h-3.5 w-3.5" />
+                    Unpin
+                  </>
+                ) : (
+                  <>
+                    <Pin className="h-3.5 w-3.5" />
+                    Pin
+                  </>
+                )}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setExpandedView(null)}
+                className="rounded-full border-white/15 bg-black/65 text-white hover:bg-black/80 backdrop-blur-md px-3.5 text-xs font-medium"
+              >
+                <Minimize2 className="h-3.5 w-3.5" />
+                Collapse
+              </Button>
+            </div>
+          </div>
+
+          <div className="flex-1 flex items-center justify-center p-2 sm:p-4 min-h-0">
+            {expandedView === "remoteScreen" && remoteScreenStream ? (
+              <video
+                autoPlay
+                playsInline
+                className="w-full h-full object-contain rounded-2xl"
+                ref={(el) => {
+                  if (el && el.srcObject !== remoteScreenStream) {
+                    el.srcObject = remoteScreenStream;
+                  }
+                }}
+              />
+            ) : expandedView === "localScreen" && localScreenStream ? (
+              <video
+                autoPlay
+                playsInline
+                muted
+                className="w-full h-full object-contain rounded-2xl"
+                ref={(el) => {
+                  if (el && el.srcObject !== localScreenStream) {
+                    el.srcObject = localScreenStream;
+                  }
+                }}
+              />
+            ) : expandedView === "local" && localStream ? (
+              isVideoEnabled ? (
+                <video
+                  autoPlay
+                  playsInline
+                  muted
+                  className="w-full h-full object-contain rounded-2xl"
+                  style={{ transform: "scaleX(-1)" }}
+                  ref={(el) => {
+                    if (el && el.srcObject !== localStream) {
+                      el.srcObject = localStream;
+                    }
+                  }}
+                />
+              ) : (
+                <div className="flex flex-col items-center justify-center gap-3 text-slate-300">
+                  <VideoOff className="h-12 w-12 text-slate-400" />
+                  <p className="text-sm text-slate-400">Camera off</p>
+                </div>
+              )
+            ) : remoteStream ? (
+              remoteVideoEnabled ? (
+                <video
+                  autoPlay
+                  playsInline
+                  muted
+                  className="w-full h-full object-contain rounded-2xl"
+                  ref={(el) => {
+                    if (el && el.srcObject !== remoteStream) {
+                      el.srcObject = remoteStream;
+                    }
+                  }}
+                />
+              ) : (
+                <div className="flex flex-col items-center justify-center gap-3 text-slate-300">
+                  <VideoOff className="h-12 w-12 text-slate-400" />
+                  <p className="text-sm text-slate-400">Camera off</p>
+                </div>
+              )
+            ) : null}
+          </div>
+
+          <div className="pb-5 flex justify-center">
+            <div className="flex items-center gap-2 rounded-full bg-[#141820]/80 p-2 backdrop-blur-2xl border border-white/15 shadow-2xl">
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                onClick={toggleAudio}
+                aria-label={
+                  isAudioEnabled ? "Mute Microphone" : "Unmute Microphone"
+                }
+                className={`h-10 w-10 rounded-full ${
+                  isAudioEnabled
+                    ? "bg-white/15 text-white hover:bg-white/25"
+                    : "bg-[#d93025] text-white hover:bg-[#c5221f]"
+                }`}
+              >
+                {isAudioEnabled ? (
+                  <Mic className="h-4 w-4" />
+                ) : (
+                  <MicOff className="h-4 w-4" />
+                )}
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                onClick={toggleVideo}
+                aria-label={
+                  isVideoEnabled ? "Turn Camera Off" : "Turn Camera On"
+                }
+                className={`h-10 w-10 rounded-full ${
+                  isVideoEnabled
+                    ? "bg-white/15 text-white hover:bg-white/25"
+                    : "bg-[#d93025] text-white hover:bg-[#c5221f]"
+                }`}
+              >
+                {isVideoEnabled ? (
+                  <Video className="h-4 w-4" />
+                ) : (
+                  <VideoOff className="h-4 w-4" />
+                )}
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                onClick={toggleScreenShare}
+                aria-label={
+                  isScreenSharing ? "Stop Screen Share" : "Share Screen"
+                }
+                className={`h-10 w-10 rounded-full ${
+                  isScreenSharing
+                    ? "bg-sky-500 text-white hover:bg-sky-600"
+                    : "bg-white/15 text-white hover:bg-white/25"
+                }`}
+              >
+                <MonitorUp className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                onClick={() => setExpandedView(null)}
+                aria-label="Collapse expanded view"
+                className="h-10 w-10 rounded-full bg-white/15 text-white hover:bg-white/25"
+              >
+                <Minimize2 className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Leave Confirmation Modal */}
       <AlertDialog open={showLeaveConfirm} onOpenChange={setShowLeaveConfirm}>

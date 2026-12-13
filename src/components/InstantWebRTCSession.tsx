@@ -3,11 +3,15 @@ import {
   Clock,
   Copy,
   LogOut,
+  Maximize2,
   MessageSquare,
   Mic,
   MicOff,
+  Minimize2,
   MonitorUp,
   PhoneOff,
+  Pin,
+  PinOff,
   Send,
   SlidersHorizontal,
   Video,
@@ -70,6 +74,11 @@ interface ParticipantViewModel {
   audioTrack?: Track;
   screenAudioTrack?: Track;
 }
+
+type StageTarget = {
+  identity: string;
+  kind: "camera" | "screen";
+};
 
 export interface InstantSessionTimer {
   remainingSeconds: number | null;
@@ -176,9 +185,15 @@ function RemoteAudioElement({
 function ParticipantTile({
   participant,
   compact = false,
+  isPinned = false,
+  onTogglePin,
+  onExpand,
 }: {
   participant: ParticipantViewModel;
   compact?: boolean;
+  isPinned?: boolean;
+  onTogglePin?: () => void;
+  onExpand?: () => void;
 }) {
   const hasActiveVideo = Boolean(
     participant.isCameraEnabled && participant.cameraTrack,
@@ -189,10 +204,13 @@ function ParticipantTile({
 
   return (
     <div
-      className={`relative w-full h-full overflow-hidden rounded-2xl bg-[#181d26] border transition-colors ${
-        participant.isSpeaking
-          ? "border-[#7eb8aa] ring-2 ring-[#7eb8aa]/50"
-          : "border-white/[0.08]"
+      onDoubleClick={onExpand}
+      className={`group relative w-full h-full overflow-hidden rounded-2xl bg-[#181d26] border transition-colors ${
+        isPinned
+          ? "border-sky-400/70 ring-2 ring-sky-400/35"
+          : participant.isSpeaking
+            ? "border-[#7eb8aa] ring-2 ring-[#7eb8aa]/50"
+            : "border-white/[0.08]"
       }`}
     >
       {hasActiveVideo ? (
@@ -227,6 +245,62 @@ function ParticipantTile({
             </p>
           )}
         </div>
+      )}
+
+      {/* Pin / Expand Actions */}
+      {(onTogglePin || onExpand) && (
+        <div
+          className={`absolute top-2 right-2 z-20 flex items-center gap-1 transition-opacity duration-150 ${
+            isPinned
+              ? "opacity-100"
+              : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100"
+          }`}
+        >
+          {onTogglePin && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onTogglePin();
+              }}
+              title={isPinned ? "Unpin" : "Pin video"}
+              aria-label={isPinned ? "Unpin video" : "Pin video"}
+              className={`flex h-7 w-7 items-center justify-center rounded-full backdrop-blur-md border transition-colors ${
+                isPinned
+                  ? "bg-sky-500/90 border-sky-300/40 text-white"
+                  : "bg-black/55 border-white/15 text-white/90 hover:bg-black/80 hover:text-white"
+              }`}
+            >
+              {isPinned ? (
+                <PinOff className="h-3.5 w-3.5" />
+              ) : (
+                <Pin className="h-3.5 w-3.5" />
+              )}
+            </button>
+          )}
+          {onExpand && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onExpand();
+              }}
+              title="Expand video"
+              aria-label="Expand video"
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white/90 hover:bg-black/80 hover:text-white transition-colors"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Pinned Pill */}
+      {isPinned && (
+        <span className="pointer-events-none absolute top-2 left-2 z-10 inline-flex items-center gap-1 rounded-full bg-sky-500/85 backdrop-blur-md px-2 py-0.5 text-[10px] font-semibold text-white shadow">
+          <Pin className="h-2.5 w-2.5" />
+          Pinned
+        </span>
       )}
 
       {/* Name badge */}
@@ -331,6 +405,8 @@ export function InstantWebRTCSession({
   const [pipPos, setPipPos] = useState({ x: 16, y: 16 });
   const isDragging = useRef(false);
   const dragStart = useRef({ x: 0, y: 0 });
+  const [pinnedTarget, setPinnedTarget] = useState<StageTarget | null>(null);
+  const [expandedTarget, setExpandedTarget] = useState<StageTarget | null>(null);
 
   const formatTimer = (totalSecs: number) => {
     const hrs = Math.floor(totalSecs / 3600);
@@ -903,6 +979,68 @@ export function InstantWebRTCSession({
     remoteParticipants.find((p) => Boolean(p.screenTrack)) ||
     (localScreenTrack ? localParticipantView : undefined);
 
+  const isTargetValid = useCallback(
+    (target: StageTarget | null): boolean => {
+      if (!target) return false;
+      const p = allParticipants.find(
+        (item) => item.identity === target.identity,
+      );
+      if (!p) return false;
+      if (target.kind === "screen") return Boolean(p.screenTrack);
+      return true;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [remoteParticipants, localScreenTrack, participantId],
+  );
+
+  useEffect(() => {
+    if (pinnedTarget && !isTargetValid(pinnedTarget)) {
+      setPinnedTarget(null);
+    }
+    if (expandedTarget && !isTargetValid(expandedTarget)) {
+      setExpandedTarget(null);
+    }
+  }, [pinnedTarget, expandedTarget, isTargetValid]);
+
+  useEffect(() => {
+    if (!expandedTarget) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExpandedTarget(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [expandedTarget]);
+
+  const togglePinTarget = (target: StageTarget) => {
+    setPinnedTarget((prev) =>
+      prev?.identity === target.identity && prev.kind === target.kind
+        ? null
+        : target,
+    );
+  };
+
+  const isTargetPinned = (identity: string, kind: "camera" | "screen") =>
+    pinnedTarget?.identity === identity && pinnedTarget.kind === kind;
+
+  const spotlightTarget: StageTarget | null =
+    pinnedTarget && isTargetValid(pinnedTarget)
+      ? pinnedTarget
+      : activeScreenSharer?.screenTrack
+        ? { identity: activeScreenSharer.identity, kind: "screen" }
+        : null;
+
+  const spotlightParticipant = spotlightTarget
+    ? allParticipants.find((p) => p.identity === spotlightTarget.identity)
+    : undefined;
+
+  const activeScreenSharers = allParticipants.filter((p) =>
+    Boolean(p.screenTrack),
+  );
+
+  const expandedParticipant = expandedTarget
+    ? allParticipants.find((p) => p.identity === expandedTarget.identity)
+    : undefined;
+
   const gridColsClass =
     totalCount <= 2
       ? "grid-cols-1"
@@ -1041,31 +1179,193 @@ export function InstantWebRTCSession({
       <div className="relative flex flex-col flex-1 lg:w-[70%] h-full shrink-0 p-2 sm:p-3 lg:p-4">
         <div className="flex-1 flex items-center justify-center relative w-full h-full min-h-0">
           <div className="relative bg-[#1a1f28] border border-white/[0.08] rounded-2xl sm:rounded-3xl overflow-hidden w-full h-full shadow-[0_20px_50px_rgba(0,0,0,0.45)]">
-            {activeScreenSharer?.screenTrack ? (
-              /* Spotlight Layout when someone is sharing their screen */
+            {spotlightTarget && spotlightParticipant ? (
+              /* Spotlight Layout (pinned participant/screen OR active screen share) */
               <div className="flex flex-col h-full w-full p-2 sm:p-3 gap-2.5 pb-20">
                 <div className="relative flex-1 min-h-0 rounded-2xl overflow-hidden bg-[#11151c] border border-white/10">
-                  <TrackVideo
-                    track={activeScreenSharer.screenTrack}
-                    muted
-                    className="w-full h-full object-contain bg-[#11151c]"
-                  />
-                  <Badge className="absolute top-3 left-3 gap-1.5 rounded-full bg-black/65 backdrop-blur-md border border-white/10 text-xs font-medium text-white px-3 py-1">
-                    <MonitorUp className="h-3.5 w-3.5 text-[#7eb8aa]" />
-                    {activeScreenSharer.isLocal
-                      ? "Your screen"
-                      : `${activeScreenSharer.name}'s screen`}
-                  </Badge>
+                  {spotlightTarget.kind === "screen" &&
+                  spotlightParticipant.screenTrack ? (
+                    <>
+                      <TrackVideo
+                        track={spotlightParticipant.screenTrack}
+                        muted
+                        className="w-full h-full object-contain bg-[#11151c]"
+                      />
+                      <Badge className="absolute top-3 left-3 gap-1.5 rounded-full bg-black/65 backdrop-blur-md border border-white/10 text-xs font-medium text-white px-3 py-1">
+                        <MonitorUp className="h-3.5 w-3.5 text-[#7eb8aa]" />
+                        {spotlightParticipant.isLocal
+                          ? "Your screen"
+                          : `${spotlightParticipant.name}'s screen`}
+                        {isTargetPinned(
+                          spotlightParticipant.identity,
+                          "screen",
+                        ) && (
+                          <span className="ml-1 inline-flex items-center gap-1 rounded-full bg-sky-500/80 px-1.5 py-0.5 text-[10px]">
+                            <Pin className="h-2.5 w-2.5" />
+                            Pinned
+                          </span>
+                        )}
+                      </Badge>
+                      <div className="absolute top-3 right-3 z-20 flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            togglePinTarget({
+                              identity: spotlightParticipant.identity,
+                              kind: "screen",
+                            })
+                          }
+                          title={
+                            isTargetPinned(
+                              spotlightParticipant.identity,
+                              "screen",
+                            )
+                              ? "Unpin screen share"
+                              : "Pin screen share"
+                          }
+                          className={`inline-flex items-center gap-1.5 rounded-full backdrop-blur-md border px-2.5 py-1 text-xs font-medium transition-colors ${
+                            isTargetPinned(
+                              spotlightParticipant.identity,
+                              "screen",
+                            )
+                              ? "bg-sky-500/90 border-sky-300/40 text-white"
+                              : "bg-black/60 border-white/15 text-white/90 hover:bg-black/80"
+                          }`}
+                        >
+                          {isTargetPinned(
+                            spotlightParticipant.identity,
+                            "screen",
+                          ) ? (
+                            <>
+                              <PinOff className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">Unpin</span>
+                            </>
+                          ) : (
+                            <>
+                              <Pin className="h-3.5 w-3.5" />
+                              <span className="hidden sm:inline">Pin</span>
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedTarget({
+                              identity: spotlightParticipant.identity,
+                              kind: "screen",
+                            })
+                          }
+                          title="Expand screen share"
+                          className="inline-flex items-center gap-1.5 rounded-full bg-black/60 backdrop-blur-md border border-white/15 px-2.5 py-1 text-xs font-medium text-white/90 hover:bg-black/80 transition-colors"
+                        >
+                          <Maximize2 className="h-3.5 w-3.5" />
+                          <span className="hidden sm:inline">Expand</span>
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <ParticipantTile
+                      participant={spotlightParticipant}
+                      isPinned={isTargetPinned(
+                        spotlightParticipant.identity,
+                        "camera",
+                      )}
+                      onTogglePin={() =>
+                        togglePinTarget({
+                          identity: spotlightParticipant.identity,
+                          kind: "camera",
+                        })
+                      }
+                      onExpand={() =>
+                        setExpandedTarget({
+                          identity: spotlightParticipant.identity,
+                          kind: "camera",
+                        })
+                      }
+                    />
+                  )}
                 </div>
 
-                {/* Participant filmstrip */}
+                {/* Filmstrip (participants + any other active screen shares) */}
                 <div className="flex gap-2.5 h-24 sm:h-28 shrink-0 overflow-x-auto pb-1">
+                  {activeScreenSharers.map((sharer) => {
+                    if (
+                      spotlightTarget.kind === "screen" &&
+                      spotlightTarget.identity === sharer.identity
+                    ) {
+                      return null;
+                    }
+                    const screenPinned = isTargetPinned(
+                      sharer.identity,
+                      "screen",
+                    );
+                    return (
+                      <div
+                        key={`screen-strip-${sharer.identity}`}
+                        onClick={() =>
+                          togglePinTarget({
+                            identity: sharer.identity,
+                            kind: "screen",
+                          })
+                        }
+                        className={`group relative w-36 sm:w-44 shrink-0 h-full cursor-pointer overflow-hidden rounded-2xl bg-[#11151c] border transition-colors ${
+                          screenPinned
+                            ? "border-sky-400/70 ring-2 ring-sky-400/35"
+                            : "border-white/15 hover:border-[#7eb8aa]/60"
+                        }`}
+                      >
+                        <TrackVideo
+                          track={sharer.screenTrack}
+                          muted
+                          className="w-full h-full object-contain"
+                        />
+                        <div className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setExpandedTarget({
+                                identity: sharer.identity,
+                                kind: "screen",
+                              });
+                            }}
+                            title="Expand screen share"
+                            className="flex h-6 w-6 items-center justify-center rounded-full bg-black/60 border border-white/15 text-white hover:bg-black/80"
+                          >
+                            <Maximize2 className="h-3 w-3" />
+                          </button>
+                        </div>
+                        <span className="pointer-events-none absolute bottom-1.5 left-2 right-2 truncate rounded-full bg-black/65 px-2 py-0.5 text-[10px] font-medium text-white">
+                          {sharer.isLocal
+                            ? "Your screen"
+                            : `${sharer.name}'s screen`}
+                        </span>
+                      </div>
+                    );
+                  })}
+
                   {allParticipants.map((p) => (
                     <div
                       key={p.identity}
                       className="w-36 sm:w-44 shrink-0 h-full"
                     >
-                      <ParticipantTile participant={p} compact />
+                      <ParticipantTile
+                        participant={p}
+                        compact
+                        isPinned={isTargetPinned(p.identity, "camera")}
+                        onTogglePin={() =>
+                          togglePinTarget({
+                            identity: p.identity,
+                            kind: "camera",
+                          })
+                        }
+                        onExpand={() =>
+                          setExpandedTarget({
+                            identity: p.identity,
+                            kind: "camera",
+                          })
+                        }
+                      />
                     </div>
                   ))}
                 </div>
@@ -1111,7 +1411,25 @@ export function InstantWebRTCSession({
             ) : remoteParticipants.length === 1 ? (
               /* Full-bleed 1:1 stage when 1 remote participant is present */
               <div className="w-full h-full">
-                <ParticipantTile participant={remoteParticipants[0]} />
+                <ParticipantTile
+                  participant={remoteParticipants[0]}
+                  isPinned={isTargetPinned(
+                    remoteParticipants[0].identity,
+                    "camera",
+                  )}
+                  onTogglePin={() =>
+                    togglePinTarget({
+                      identity: remoteParticipants[0].identity,
+                      kind: "camera",
+                    })
+                  }
+                  onExpand={() =>
+                    setExpandedTarget({
+                      identity: remoteParticipants[0].identity,
+                      kind: "camera",
+                    })
+                  }
+                />
               </div>
             ) : (
               /* Multi-participant Grid (3 to N participants, including local tile) */
@@ -1123,17 +1441,38 @@ export function InstantWebRTCSession({
                 >
                   {allParticipants.map((p) => (
                     <div key={p.identity} className="min-h-[180px] h-full">
-                      <ParticipantTile participant={p} />
+                      <ParticipantTile
+                        participant={p}
+                        isPinned={isTargetPinned(p.identity, "camera")}
+                        onTogglePin={() =>
+                          togglePinTarget({
+                            identity: p.identity,
+                            kind: "camera",
+                          })
+                        }
+                        onExpand={() =>
+                          setExpandedTarget({
+                            identity: p.identity,
+                            kind: "camera",
+                          })
+                        }
+                      />
                     </div>
                   ))}
                 </div>
               </div>
             )}
 
-            {/* Draggable Local Video PIP (shown when 0 or 1 remote participant & no screen share) */}
-            {!activeScreenSharer && remoteParticipants.length <= 1 && (
+            {/* Draggable Local Video PIP (shown when 0 or 1 remote participant & not in spotlight) */}
+            {!spotlightTarget && remoteParticipants.length <= 1 && (
               <div
-                className="absolute z-40 w-28 sm:w-44 md:w-48 aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-[#181d26]/90 backdrop-blur-md cursor-move touch-none"
+                onDoubleClick={() =>
+                  setExpandedTarget({
+                    identity: participantId,
+                    kind: "camera",
+                  })
+                }
+                className="group absolute z-40 w-28 sm:w-44 md:w-48 aspect-video rounded-2xl overflow-hidden shadow-2xl border border-white/15 bg-[#181d26]/90 backdrop-blur-md cursor-move touch-none"
                 style={{
                   left: `${pipPos.x}px`,
                   top: `${pipPos.y}px`,
@@ -1156,6 +1495,38 @@ export function InstantWebRTCSession({
                     <span className="text-[10px] text-slate-400">You</span>
                   </div>
                 )}
+                <div className="absolute top-1.5 right-1.5 z-10 flex items-center gap-1 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      togglePinTarget({
+                        identity: participantId,
+                        kind: "camera",
+                      });
+                    }}
+                    title="Pin your video"
+                    aria-label="Pin your video"
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-white hover:bg-black/80"
+                  >
+                    <Pin className="h-3 w-3" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setExpandedTarget({
+                        identity: participantId,
+                        kind: "camera",
+                      });
+                    }}
+                    title="Expand your video"
+                    aria-label="Expand your video"
+                    className="flex h-6 w-6 items-center justify-center rounded-full bg-black/60 backdrop-blur-md border border-white/15 text-white hover:bg-black/80"
+                  >
+                    <Maximize2 className="h-3 w-3" />
+                  </button>
+                </div>
                 <span className="pointer-events-none absolute bottom-1.5 left-2.5 text-[10px] sm:text-[11px] font-medium text-white drop-shadow-[0_1px_4px_rgba(0,0,0,0.9)]">
                   You
                 </span>
@@ -1372,7 +1743,70 @@ export function InstantWebRTCSession({
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex items-center gap-1.5 shrink-0">
+                  {p.screenTrack && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        togglePinTarget({
+                          identity: p.identity,
+                          kind: "screen",
+                        })
+                      }
+                      title={
+                        isTargetPinned(p.identity, "screen")
+                          ? "Unpin screen share"
+                          : "Pin screen share"
+                      }
+                      className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
+                        isTargetPinned(p.identity, "screen")
+                          ? "bg-sky-500/80 border-sky-400/50 text-white"
+                          : "bg-white/[0.06] border-white/10 text-slate-300 hover:bg-white/15 hover:text-white"
+                      }`}
+                    >
+                      <MonitorUp className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      togglePinTarget({
+                        identity: p.identity,
+                        kind: "camera",
+                      })
+                    }
+                    title={
+                      isTargetPinned(p.identity, "camera")
+                        ? "Unpin video"
+                        : "Pin video"
+                    }
+                    className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
+                      isTargetPinned(p.identity, "camera")
+                        ? "bg-sky-500/80 border-sky-400/50 text-white"
+                        : "bg-white/[0.06] border-white/10 text-slate-300 hover:bg-white/15 hover:text-white"
+                    }`}
+                  >
+                    {isTargetPinned(p.identity, "camera") ? (
+                      <PinOff className="w-3.5 h-3.5" />
+                    ) : (
+                      <Pin className="w-3.5 h-3.5" />
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setExpandedTarget({
+                        identity: p.identity,
+                        kind: p.screenTrack ? "screen" : "camera",
+                      })
+                    }
+                    title={
+                      p.screenTrack ? "Expand screen share" : "Expand video"
+                    }
+                    className="flex h-7 w-7 items-center justify-center rounded-full bg-white/[0.06] border border-white/10 text-slate-300 hover:bg-white/15 hover:text-white transition-colors"
+                  >
+                    <Maximize2 className="w-3.5 h-3.5" />
+                  </button>
                   {p.isMicEnabled ? (
                     <Mic className="w-4 h-4 text-[#7eb8aa]" />
                   ) : (
@@ -1461,6 +1895,199 @@ export function InstantWebRTCSession({
           </div>
         </div>
       </div>
+
+      {/* Expanded Fullscreen View */}
+      {expandedTarget && expandedParticipant && (
+        <div className="fixed inset-0 z-[220] flex flex-col bg-[#0d1117]">
+          {/* Top Bar */}
+          <div className="absolute top-4 left-4 right-4 z-20 flex items-center justify-between gap-3 pointer-events-none">
+            <div className="pointer-events-auto inline-flex items-center gap-2 rounded-full bg-black/65 backdrop-blur-md border border-white/15 px-3.5 py-1.5 text-xs sm:text-sm font-medium text-white shadow-lg">
+              {expandedTarget.kind === "screen" ? (
+                <MonitorUp className="h-4 w-4 text-[#7eb8aa]" />
+              ) : (
+                <Video className="h-4 w-4 text-[#7eb8aa]" />
+              )}
+              <span>
+                {expandedTarget.kind === "screen"
+                  ? expandedParticipant.isLocal
+                    ? "Your screen"
+                    : `${expandedParticipant.name}'s screen`
+                  : expandedParticipant.isLocal
+                    ? `${expandedParticipant.name} (You)`
+                    : expandedParticipant.name}
+              </span>
+              {isTargetPinned(
+                expandedParticipant.identity,
+                expandedTarget.kind,
+              ) && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-sky-500/85 px-2 py-0.5 text-[10px] font-semibold">
+                  <Pin className="h-2.5 w-2.5" />
+                  Pinned
+                </span>
+              )}
+            </div>
+
+            <div className="pointer-events-auto flex items-center gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  togglePinTarget({
+                    identity: expandedParticipant.identity,
+                    kind: expandedTarget.kind,
+                  })
+                }
+                className={`rounded-full border px-3.5 text-xs font-medium backdrop-blur-md ${
+                  isTargetPinned(
+                    expandedParticipant.identity,
+                    expandedTarget.kind,
+                  )
+                    ? "bg-sky-500/90 border-sky-300/40 text-white hover:bg-sky-600"
+                    : "bg-black/65 border-white/15 text-white hover:bg-black/80"
+                }`}
+              >
+                {isTargetPinned(
+                  expandedParticipant.identity,
+                  expandedTarget.kind,
+                ) ? (
+                  <>
+                    <PinOff className="h-3.5 w-3.5" />
+                    Unpin
+                  </>
+                ) : (
+                  <>
+                    <Pin className="h-3.5 w-3.5" />
+                    Pin
+                  </>
+                )}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setExpandedTarget(null)}
+                className="rounded-full border-white/15 bg-black/65 text-white hover:bg-black/80 backdrop-blur-md px-3.5 text-xs font-medium"
+              >
+                <Minimize2 className="h-3.5 w-3.5" />
+                Collapse
+              </Button>
+            </div>
+          </div>
+
+          {/* Expanded Media */}
+          <div className="flex-1 flex items-center justify-center p-2 sm:p-4 min-h-0">
+            {expandedTarget.kind === "screen" &&
+            expandedParticipant.screenTrack ? (
+              <TrackVideo
+                track={expandedParticipant.screenTrack}
+                muted
+                className="w-full h-full object-contain rounded-2xl"
+              />
+            ) : expandedParticipant.isCameraEnabled &&
+              expandedParticipant.cameraTrack ? (
+              <TrackVideo
+                track={expandedParticipant.cameraTrack}
+                muted={expandedParticipant.isLocal}
+                mirror={expandedParticipant.isLocal}
+                className="w-full h-full object-contain rounded-2xl"
+              />
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-3 text-slate-300">
+                <Avatar className="h-24 w-24 ring-1 ring-white/20">
+                  {expandedParticipant.avatarUrl ? (
+                    <AvatarImage
+                      src={expandedParticipant.avatarUrl}
+                      alt={expandedParticipant.name}
+                      draggable={false}
+                    />
+                  ) : null}
+                  <AvatarFallback className="bg-[#44666C]/35 text-3xl font-semibold text-[#9ad0c2]">
+                    {expandedParticipant.name.charAt(0).toUpperCase()}
+                  </AvatarFallback>
+                </Avatar>
+                <p className="text-sm text-slate-400 flex items-center gap-1.5">
+                  <VideoOff className="h-4 w-4" />
+                  Camera off
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Quick Controls Bar */}
+          <div className="pb-5 flex justify-center">
+            <div className="flex items-center gap-2 rounded-full bg-[#141820]/80 p-2 backdrop-blur-2xl border border-white/15 shadow-2xl">
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                onClick={() => void toggleAudio()}
+                aria-label={
+                  isAudioEnabled ? "Mute Microphone" : "Unmute Microphone"
+                }
+                className={`h-10 w-10 rounded-full ${
+                  isAudioEnabled
+                    ? "bg-white/15 text-white hover:bg-white/25"
+                    : "bg-[#d93025] text-white hover:bg-[#c5221f]"
+                }`}
+              >
+                {isAudioEnabled ? (
+                  <Mic className="h-4 w-4" />
+                ) : (
+                  <MicOff className="h-4 w-4" />
+                )}
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                onClick={() => void toggleVideo()}
+                aria-label={
+                  isVideoEnabled ? "Turn Camera Off" : "Turn Camera On"
+                }
+                className={`h-10 w-10 rounded-full ${
+                  isVideoEnabled
+                    ? "bg-white/15 text-white hover:bg-white/25"
+                    : "bg-[#d93025] text-white hover:bg-[#c5221f]"
+                }`}
+              >
+                {isVideoEnabled ? (
+                  <Video className="h-4 w-4" />
+                ) : (
+                  <VideoOff className="h-4 w-4" />
+                )}
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                onClick={() => void toggleScreenShare()}
+                disabled={isTogglingScreenShare}
+                aria-label={
+                  isScreenSharing ? "Stop Screen Share" : "Share Screen"
+                }
+                className={`h-10 w-10 rounded-full ${
+                  isScreenSharing
+                    ? "bg-sky-500 text-white hover:bg-sky-600"
+                    : "bg-white/15 text-white hover:bg-white/25"
+                }`}
+              >
+                <MonitorUp className="h-4 w-4" />
+              </Button>
+              <Button
+                type="button"
+                size="icon"
+                variant="ghost"
+                onClick={() => setExpandedTarget(null)}
+                aria-label="Collapse expanded view"
+                className="h-10 w-10 rounded-full bg-white/15 text-white hover:bg-white/25"
+              >
+                <Minimize2 className="h-4 w-4" />
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Leave Confirmation Modal */}
       <AlertDialog open={showLeaveConfirm} onOpenChange={setShowLeaveConfirm}>
