@@ -36,6 +36,7 @@ import { io, Socket } from "socket.io-client";
 import { DeviceSettingsModal } from "./DeviceSettingsModal";
 import { FloatingControlsBar } from "./FloatingControlsBar";
 import { getInstantMeetingToken } from "../lib/api";
+import { isScreenShareSupported } from "../lib/screenShareSupport";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -365,6 +366,7 @@ export function InstantWebRTCSession({
   const [isVideoEnabled, setIsVideoEnabled] = useState(initialVideoEnabled);
   const [isAudioEnabled, setIsAudioEnabled] = useState(initialAudioEnabled);
   const [isScreenSharing, setIsScreenSharing] = useState(false);
+  const [canScreenShare] = useState(isScreenShareSupported);
   const [isTogglingScreenShare, setIsTogglingScreenShare] = useState(false);
   const isTogglingScreenShareRef = useRef(false);
 
@@ -1704,30 +1706,32 @@ export function InstantWebRTCSession({
                 </TooltipContent>
               </Tooltip>
 
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    size="icon"
-                    variant="ghost"
-                    onClick={() => void toggleScreenShare()}
-                    disabled={isTogglingScreenShare}
-                    aria-label={
-                      isScreenSharing ? "Stop Screen Share" : "Share Screen"
-                    }
-                    className={`h-10 w-10 sm:h-11 sm:w-11 rounded-full shrink-0 transition-all duration-150 ${
-                      isScreenSharing
-                        ? "bg-sky-500 text-white hover:bg-sky-600 hover:text-white"
-                        : "bg-white/15 text-white hover:bg-white/25 hover:text-white"
-                    }`}
-                  >
-                    <MonitorUp className="h-4 w-4 sm:h-5 sm:w-5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent className="dark z-[300]">
-                  {isScreenSharing ? "Stop Screen Share" : "Share Screen"}
-                </TooltipContent>
-              </Tooltip>
+              {canScreenShare && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      size="icon"
+                      variant="ghost"
+                      onClick={() => void toggleScreenShare()}
+                      disabled={isTogglingScreenShare}
+                      aria-label={
+                        isScreenSharing ? "Stop Screen Share" : "Share Screen"
+                      }
+                      className={`h-10 w-10 sm:h-11 sm:w-11 rounded-full shrink-0 transition-all duration-150 ${
+                        isScreenSharing
+                          ? "bg-sky-500 text-white hover:bg-sky-600 hover:text-white"
+                          : "bg-white/15 text-white hover:bg-white/25 hover:text-white"
+                      }`}
+                    >
+                      <MonitorUp className="h-4 w-4 sm:h-5 sm:w-5" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent className="dark z-[300]">
+                    {isScreenSharing ? "Stop Screen Share" : "Share Screen"}
+                  </TooltipContent>
+                </Tooltip>
+              )}
 
               <Button
                 type="button"
@@ -2253,23 +2257,25 @@ export function InstantWebRTCSession({
                   <VideoOff className="h-4 w-4" />
                 )}
               </Button>
-              <Button
-                type="button"
-                size="icon"
-                variant="ghost"
-                onClick={() => void toggleScreenShare()}
-                disabled={isTogglingScreenShare}
-                aria-label={
-                  isScreenSharing ? "Stop Screen Share" : "Share Screen"
-                }
-                className={`h-10 w-10 rounded-full ${
-                  isScreenSharing
-                    ? "bg-sky-500 text-white hover:bg-sky-600"
-                    : "bg-white/15 text-white hover:bg-white/25"
-                }`}
-              >
-                <MonitorUp className="h-4 w-4" />
-              </Button>
+              {canScreenShare && (
+                <Button
+                  type="button"
+                  size="icon"
+                  variant="ghost"
+                  onClick={() => void toggleScreenShare()}
+                  disabled={isTogglingScreenShare}
+                  aria-label={
+                    isScreenSharing ? "Stop Screen Share" : "Share Screen"
+                  }
+                  className={`h-10 w-10 rounded-full ${
+                    isScreenSharing
+                      ? "bg-sky-500 text-white hover:bg-sky-600"
+                      : "bg-white/15 text-white hover:bg-white/25"
+                  }`}
+                >
+                  <MonitorUp className="h-4 w-4" />
+                </Button>
+              )}
               <Button
                 type="button"
                 size="icon"
