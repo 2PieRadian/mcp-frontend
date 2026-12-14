@@ -561,16 +561,14 @@ export default function BookingModal({
                     </p>
                   )}
                   <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-                    {successResult.isPaid && (
-                      <button
-                        type="button"
-                        onClick={() => setShowInvoiceModal(true)}
-                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#0F766E]/40 bg-[#E0ECEE]/80 text-[#0A3F3B] hover:bg-[#E0ECEE] font-semibold cursor-pointer"
-                      >
-                        <FileText className="w-4 h-4 text-[#0F766E]" />
-                        View Invoice
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setShowInvoiceModal(true)}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#0F766E]/40 bg-[#E0ECEE]/80 text-[#0A3F3B] hover:bg-[#E0ECEE] font-semibold cursor-pointer"
+                    >
+                      <FileText className="w-4 h-4 text-[#0F766E]" />
+                      View Invoice
+                    </button>
                     <button
                       onClick={handleClose}
                       className="px-6 py-2.5 bg-[#44666C] text-white rounded-xl hover:bg-[#365a62] font-medium cursor-pointer"

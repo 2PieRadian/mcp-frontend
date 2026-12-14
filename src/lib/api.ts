@@ -3015,8 +3015,8 @@ export type AppointmentInvoiceData = {
   invoiceNumber: string;
   invoiceDateIso: string;
   invoiceDateDisplay: string;
-  paymentStatus: "Paid";
-  paymentMethod: "Razorpay";
+  paymentStatus: "Paid" | "Complimentary";
+  paymentMethod: "Razorpay" | "Free Session";
   appointmentId: number;
   orderId: string;
   paymentId: string;

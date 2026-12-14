@@ -525,11 +525,13 @@ function AppointmentCard({
           </div>
         ) : null}
 
-        {/* Tax Invoice button for paid appointments */}
-        {apt.amount > 0 && onOpenInvoice ? (
+        {/* Invoice button for paid and complimentary free appointments */}
+        {(apt.amount > 0 || apt.appointmentType === "FREE") && onOpenInvoice ? (
           <div className="mt-4 pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
             <span className="text-xs text-gray-500">
-              GST-inclusive tax invoice available
+              {apt.amount > 0
+                ? "GST-inclusive tax invoice available"
+                : "Session invoice available"}
             </span>
             <button
               type="button"

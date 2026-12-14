@@ -82,7 +82,7 @@ export default function AppointmentInvoiceSheet({
               TAX INVOICE
             </p>
             <p className="text-[11px] font-semibold uppercase tracking-widest text-[#52606D] mt-1">
-              GST Inclusive
+              {invoice.summary.totalPaid === 0 ? "Complimentary" : "GST Inclusive"}
             </p>
           </div>
         </div>

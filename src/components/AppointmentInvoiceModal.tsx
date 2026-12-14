@@ -88,11 +88,11 @@ export default function AppointmentInvoiceModal({
             </div>
             <div>
               <h3 className="text-base font-bold text-[#0A3F3B]">
-                Tax Invoice
+                {invoice?.summary.totalPaid === 0 ? "Session Invoice" : "Tax Invoice"}
               </h3>
               <p className="text-xs text-gray-500">
                 {invoice
-                  ? `${invoice.invoiceNumber} • GST Inclusive`
+                  ? `${invoice.invoiceNumber} • ${invoice.summary.totalPaid === 0 ? "Complimentary" : "GST Inclusive"}`
                   : `Appointment #${appointmentId}`}
               </p>
             </div>
