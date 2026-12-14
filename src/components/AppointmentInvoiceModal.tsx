@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { X, Download, Printer, Loader2, AlertCircle, FileText } from "lucide-react";
+import { X, Download, Loader2, AlertCircle, FileText } from "lucide-react";
 import {
   getAppointmentInvoice,
   downloadAppointmentInvoicePdf,
@@ -100,29 +100,19 @@ export default function AppointmentInvoiceModal({
 
           <div className="flex items-center gap-2">
             {invoice && (
-              <>
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-gray-300 text-gray-700 hover:bg-gray-50 text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
-                >
-                  <Printer className="w-4 h-4" />
-                  Print
-                </button>
-                <button
-                  type="button"
-                  disabled={downloading}
-                  onClick={handleDownloadPdf}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F766E] hover:bg-[#0D635C] text-white text-xs sm:text-sm font-semibold transition-colors disabled:opacity-60 cursor-pointer shadow-sm"
-                >
-                  {downloading ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                  ) : (
-                    <Download className="w-4 h-4" />
-                  )}
-                  Download PDF
-                </button>
-              </>
+              <button
+                type="button"
+                disabled={downloading}
+                onClick={handleDownloadPdf}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#0F766E] hover:bg-[#0D635C] text-white text-xs sm:text-sm font-semibold transition-colors disabled:opacity-60 cursor-pointer shadow-sm"
+              >
+                {downloading ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Download className="w-4 h-4" />
+                )}
+                Download PDF
+              </button>
             )}
             <button
               type="button"

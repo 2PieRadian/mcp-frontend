@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useParams } from "react-router-dom";
-import { ArrowLeft, Download, Printer, Loader2, AlertCircle } from "lucide-react";
+import { ArrowLeft, Download, Loader2, AlertCircle } from "lucide-react";
 import Layout from "../components/Layout";
 import AppointmentInvoiceSheet from "../components/AppointmentInvoiceSheet";
 import { useAuth } from "../context/AuthContext";
@@ -84,14 +84,6 @@ export default function AppointmentInvoicePage() {
 
           {invoice && (
             <div className="flex items-center gap-2.5">
-              <button
-                type="button"
-                onClick={() => window.print()}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-gray-300 text-gray-700 hover:bg-gray-50 text-sm font-semibold transition-colors cursor-pointer"
-              >
-                <Printer className="w-4 h-4" />
-                Print
-              </button>
               <button
                 type="button"
                 disabled={downloading}
