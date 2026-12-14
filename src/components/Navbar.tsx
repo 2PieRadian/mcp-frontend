@@ -255,6 +255,14 @@ export default function Navbar() {
               />
             )}
             {user?.role !== "EXPERT" && (
+              <NavbarItem
+                textKey="liveClasses"
+                label="Live Classes"
+                link="/live-classes"
+                isActive={location.pathname === "/live-classes"}
+              />
+            )}
+            {user?.role !== "EXPERT" && (
               <div ref={navbarItemRef}>
                 <NavbarItemIcon
                   textKey="weHelpWith"
@@ -303,14 +311,6 @@ export default function Navbar() {
                   isActive={location.pathname.startsWith("/dashboard")}
                 />
               </>
-            )}
-            {user?.role !== "EXPERT" && (
-              <NavbarItem
-                textKey="liveClasses"
-                label="Live Classes"
-                link="/live-classes"
-                isActive={location.pathname === "/live-classes"}
-              />
             )}
             {user ? (
               <div
