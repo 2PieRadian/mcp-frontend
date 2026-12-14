@@ -557,12 +557,6 @@ export default function InstantVideoSession() {
           <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
             <Card className="w-full max-w-md rounded-2xl border-white/10 bg-[#0c1219]/90 text-white shadow-2xl py-0">
               <CardContent className="p-7 space-y-5">
-                <img
-                  src="/white-logo.png"
-                  alt="MindCurePath"
-                  draggable={false}
-                  className="mx-auto h-9 w-auto object-contain opacity-90"
-                />
                 <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400">
                   <AlertCircle className="h-7 w-7" />
                 </div>
@@ -594,14 +588,14 @@ export default function InstantVideoSession() {
                       setHasJoinedCall(false);
                       void loadMeetingInfo();
                     }}
-                    className="flex-1 rounded-xl border-white/10 bg-white/5 text-stone-200 hover:bg-white/10 hover:text-white"
+                    className="h-auto w-full sm:flex-1 rounded-xl border-white/10 bg-white/5 px-4 py-3 text-stone-200 hover:bg-white/10 hover:text-white"
                   >
                     <RefreshCw className="h-4 w-4" />
                     Refresh
                   </Button>
                   <Button
                     asChild
-                    className="flex-1 rounded-xl bg-[#44666C] hover:bg-[#365a62] text-white"
+                    className="h-auto w-full sm:flex-1 rounded-xl bg-[#44666C] px-4 py-3 hover:bg-[#365a62] text-white"
                   >
                     <Link to="/">MindCurePath Home</Link>
                   </Button>
