@@ -42,6 +42,7 @@ function NavbarItemIcon({
   onMouseEnter,
   onMouseLeave,
   isActive = false,
+  label,
 }: {
   textKey: string;
   icon: React.ReactNode;
@@ -49,6 +50,7 @@ function NavbarItemIcon({
   onMouseEnter?: () => void;
   onMouseLeave?: () => void;
   isActive?: boolean;
+  label?: string;
 }) {
   const { t } = useTranslation("navigation");
   return (
@@ -60,19 +62,20 @@ function NavbarItemIcon({
       onMouseEnter={onMouseEnter}
       onMouseLeave={onMouseLeave}
     >
-      <p className="text-light-text">{t(textKey)}</p>
+      <p className="text-light-text">{label ?? t(textKey)}</p>
       {icon}
     </div>
   );
 }
 
 export default function Navbar() {
-  const { t } = useTranslation("common");
+  const { t } = useTranslation(["common", "navigation"]);
   const { user } = useAuth();
   const location = useLocation();
   const [weHelpWithModalOpen, setWeHelpWithModalOpen] = useState(false);
   const [selfAssessmentsModalOpen, setSelfAssessmentsModalOpen] =
     useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const mobileMenuTriggerRef = useRef<HTMLButtonElement>(null);
   const modalRef = useRef<HTMLDivElement>(null);
@@ -81,6 +84,8 @@ export default function Navbar() {
   const assessmentsModalRef = useRef<HTMLDivElement>(null);
   const assessmentsItemRef = useRef<HTMLDivElement>(null);
   const assessmentsTimeoutRef = useRef<number | null>(null);
+  const moreMenuRef = useRef<HTMLDivElement>(null);
+  const moreTimeoutRef = useRef<number | null>(null);
 
   const handleMouseEnter = () => {
     if (timeoutRef.current) {
@@ -89,6 +94,7 @@ export default function Navbar() {
     }
     // Only one dropdown at a time
     setSelfAssessmentsModalOpen(false);
+    setMoreMenuOpen(false);
     setWeHelpWithModalOpen(true);
   };
 
@@ -117,6 +123,7 @@ export default function Navbar() {
     }
     // Only one dropdown at a time
     setWeHelpWithModalOpen(false);
+    setMoreMenuOpen(false);
     setSelfAssessmentsModalOpen(true);
   };
 
@@ -137,6 +144,38 @@ export default function Navbar() {
     setSelfAssessmentsModalOpen(false);
   };
 
+  const handleMoreMouseEnter = () => {
+    if (moreTimeoutRef.current) {
+      clearTimeout(moreTimeoutRef.current);
+      moreTimeoutRef.current = null;
+    }
+    setWeHelpWithModalOpen(false);
+    setSelfAssessmentsModalOpen(false);
+    setMoreMenuOpen(true);
+  };
+
+  const handleMoreMouseLeave = () => {
+    moreTimeoutRef.current = setTimeout(() => {
+      setMoreMenuOpen(false);
+    }, 100);
+  };
+
+  useEffect(() => {
+    if (!moreMenuOpen) return;
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        moreMenuRef.current &&
+        !moreMenuRef.current.contains(event.target as Node)
+      ) {
+        setMoreMenuOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [moreMenuOpen]);
+
   useEffect(() => {
     return () => {
       if (timeoutRef.current) {
@@ -144,6 +183,9 @@ export default function Navbar() {
       }
       if (assessmentsTimeoutRef.current) {
         clearTimeout(assessmentsTimeoutRef.current);
+      }
+      if (moreTimeoutRef.current) {
+        clearTimeout(moreTimeoutRef.current);
       }
     };
   }, []);
@@ -270,18 +312,82 @@ export default function Navbar() {
                 isActive={location.pathname === "/live-classes"}
               />
             )}
-            <NavbarItem
-              textKey="careers"
-              label="Careers"
-              link="/careers"
-              isActive={location.pathname === "/careers"}
-            />
-            <NavbarItem
-              textKey="about"
-              link="/about"
-              isActive={location.pathname === "/about"}
-            />
-            <NavbarItem textKey="articles" link="/articles" />
+            {user ? (
+              <div
+                ref={moreMenuRef}
+                className="relative"
+                onMouseEnter={handleMoreMouseEnter}
+                onMouseLeave={handleMoreMouseLeave}
+              >
+                <NavbarItemIcon
+                  textKey="more"
+                  label="More"
+                  icon={
+                    <ChevronDown
+                      size={15}
+                      className={`text-light-text transition-transform duration-200 ${
+                        moreMenuOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  }
+                  onClick={() => setMoreMenuOpen((prev) => !prev)}
+                  isActive={
+                    moreMenuOpen ||
+                    location.pathname === "/careers" ||
+                    location.pathname === "/about" ||
+                    location.pathname.startsWith("/articles")
+                  }
+                />
+                {moreMenuOpen && (
+                  <div className="absolute right-0 top-[42px] min-w-[170px] rounded-[10px] bg-white border border-[hsl(0,0%,80%)] shadow-lg py-1.5 z-30">
+                    <Link
+                      to="/careers"
+                      onClick={() => setMoreMenuOpen(false)}
+                      className={`block px-4 py-2 text-[13px] font-medium text-light-text hover:bg-hover-bg transition-colors ${
+                        location.pathname === "/careers" ? "bg-hover-bg" : ""
+                      }`}
+                    >
+                      Careers
+                    </Link>
+                    <Link
+                      to="/about"
+                      onClick={() => setMoreMenuOpen(false)}
+                      className={`block px-4 py-2 text-[13px] font-medium text-light-text hover:bg-hover-bg transition-colors ${
+                        location.pathname === "/about" ? "bg-hover-bg" : ""
+                      }`}
+                    >
+                      {t("about", { ns: "navigation" })}
+                    </Link>
+                    <Link
+                      to="/articles"
+                      onClick={() => setMoreMenuOpen(false)}
+                      className={`block px-4 py-2 text-[13px] font-medium text-light-text hover:bg-hover-bg transition-colors ${
+                        location.pathname.startsWith("/articles")
+                          ? "bg-hover-bg"
+                          : ""
+                      }`}
+                    >
+                      {t("articles", { ns: "navigation" })}
+                    </Link>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <>
+                <NavbarItem
+                  textKey="careers"
+                  label="Careers"
+                  link="/careers"
+                  isActive={location.pathname === "/careers"}
+                />
+                <NavbarItem
+                  textKey="about"
+                  link="/about"
+                  isActive={location.pathname === "/about"}
+                />
+                <NavbarItem textKey="articles" link="/articles" />
+              </>
+            )}
           </div>
 
           {/* Right side controls */}

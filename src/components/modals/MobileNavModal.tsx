@@ -85,6 +85,7 @@ export default function MobileNavModal({
   const location = useLocation();
   const [weHelpWithExpanded, setWeHelpWithExpanded] = useState(false);
   const [selfAssessmentExpanded, setSelfAssessmentExpanded] = useState(false);
+  const [moreExpanded, setMoreExpanded] = useState(false);
   const [languageExpanded, setLanguageExpanded] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -555,14 +556,93 @@ export default function MobileNavModal({
             />
           )}
 
-          <MobileNavItem
-            textKey="careers"
-            label="Careers"
-            to="/careers"
-            onClick={onClose}
-          />
-          <MobileNavItem textKey="about" to="/about" onClick={onClose} />
-          <MobileNavItem textKey="articles" to="/articles" onClick={onClose} />
+          {user ? (
+            <div className="border-b border-[#F0F0F0] bg-white">
+              <div
+                className="flex cursor-pointer items-center justify-between py-[18px] px-5 transition-colors"
+                onClick={() => setMoreExpanded((prev) => !prev)}
+              >
+                <span
+                  className={`text-[17px] font-bold tracking-tight ${
+                    moreExpanded ||
+                    isMobileNavActive("/careers", location.pathname) ||
+                    isMobileNavActive("/about", location.pathname) ||
+                    isMobileNavActive("/articles", location.pathname)
+                      ? "text-cure-color"
+                      : "text-[#1A1A1A]"
+                  }`}
+                >
+                  More
+                </span>
+                {moreExpanded ? (
+                  <ChevronUp
+                    size={20}
+                    strokeWidth={2.5}
+                    className="text-[#1A1A1A]"
+                  />
+                ) : (
+                  <ChevronDown
+                    size={20}
+                    strokeWidth={2.5}
+                    className="text-[#1A1A1A]"
+                  />
+                )}
+              </div>
+
+              {moreExpanded && (
+                <div className="bg-[#F7F8F9] px-5 py-4 flex flex-col gap-3.5 border-t border-[#E0E2E6]">
+                  <Link
+                    to="/careers"
+                    onClick={onClose}
+                    className={`text-[15px] font-bold ${
+                      isMobileNavActive("/careers", location.pathname)
+                        ? "text-cure-color"
+                        : "text-[#1A1A1A]"
+                    }`}
+                  >
+                    Careers
+                  </Link>
+                  <Link
+                    to="/about"
+                    onClick={onClose}
+                    className={`text-[15px] font-bold ${
+                      isMobileNavActive("/about", location.pathname)
+                        ? "text-cure-color"
+                        : "text-[#1A1A1A]"
+                    }`}
+                  >
+                    {t("about", { ns: "navigation" })}
+                  </Link>
+                  <Link
+                    to="/articles"
+                    onClick={onClose}
+                    className={`text-[15px] font-bold ${
+                      isMobileNavActive("/articles", location.pathname)
+                        ? "text-cure-color"
+                        : "text-[#1A1A1A]"
+                    }`}
+                  >
+                    {t("articles", { ns: "navigation" })}
+                  </Link>
+                </div>
+              )}
+            </div>
+          ) : (
+            <>
+              <MobileNavItem
+                textKey="careers"
+                label="Careers"
+                to="/careers"
+                onClick={onClose}
+              />
+              <MobileNavItem textKey="about" to="/about" onClick={onClose} />
+              <MobileNavItem
+                textKey="articles"
+                to="/articles"
+                onClick={onClose}
+              />
+            </>
+          )}
 
           {/* Profile / Login */}
           <div className="bg-white">
