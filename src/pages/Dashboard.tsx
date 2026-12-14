@@ -12,6 +12,7 @@ import Layout from "../components/Layout";
 import RescheduleAppointmentModal from "../components/RescheduleAppointmentModal";
 import ReviewModal from "../components/ReviewModal";
 import RecommendedExpertsModal from "../components/dashboards/RecommendedExpertsModal";
+import AppointmentInvoiceModal from "../components/AppointmentInvoiceModal";
 import { usePollingNow } from "../hooks/usePollingNow";
 import {
   formatAppointmentStartsIn,
@@ -47,6 +48,7 @@ import {
   AlertCircle,
   Zap,
   GraduationCap,
+  FileText,
 } from "lucide-react";
 
 const MIN_SESSION_MINUTES = 5;
@@ -176,12 +178,14 @@ function AppointmentCard({
   nowMs,
   onOpenReschedule,
   onOpenReview,
+  onOpenInvoice,
   onStatusChange,
 }: {
   apt: MyAppointment;
   nowMs: number;
   onOpenReschedule?: (apt: MyAppointment) => void;
   onOpenReview?: (apt: MyAppointment) => void;
+  onOpenInvoice?: (appointmentId: number) => void;
   onStatusChange?: () => void;
 }) {
   const { t } = useTranslation("common");
@@ -520,6 +524,23 @@ function AppointmentCard({
             </button>
           </div>
         ) : null}
+
+        {/* Tax Invoice button for paid appointments */}
+        {apt.amount > 0 && onOpenInvoice ? (
+          <div className="mt-4 pt-3 border-t border-gray-100 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-gray-500">
+              GST-inclusive tax invoice available
+            </span>
+            <button
+              type="button"
+              onClick={() => onOpenInvoice(apt.id)}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border border-[#0F766E]/30 bg-[#E0ECEE]/60 text-[#0A3F3B] hover:bg-[#E0ECEE] font-semibold text-sm transition-colors cursor-pointer"
+            >
+              <FileText className="w-4 h-4 text-[#0F766E]" />
+              View Invoice
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {/* Confirmation Modal: Mark Complete */}
@@ -654,6 +675,7 @@ export default function Dashboard() {
   const [rescheduleTarget, setRescheduleTarget] =
     useState<MyAppointment | null>(null);
   const [reviewTarget, setReviewTarget] = useState<MyAppointment | null>(null);
+  const [invoiceAppointmentId, setInvoiceAppointmentId] = useState<number | null>(null);
   const [showRecommendedExpertsModal, setShowRecommendedExpertsModal] = useState(false);
   const { t } = useTranslation("common");
   const dashboardSessionSynced = useRef(false);
@@ -793,6 +815,7 @@ export default function Dashboard() {
                   nowMs={nowMs}
                   onOpenReschedule={setRescheduleTarget}
                   onOpenReview={setReviewTarget}
+                  onOpenInvoice={setInvoiceAppointmentId}
                   onStatusChange={fetchAppointments}
                 />
               </li>
@@ -828,6 +851,12 @@ export default function Dashboard() {
         <RecommendedExpertsModal
           isOpen={showRecommendedExpertsModal}
           onClose={() => setShowRecommendedExpertsModal(false)}
+        />
+
+        <AppointmentInvoiceModal
+          isOpen={invoiceAppointmentId !== null}
+          appointmentId={invoiceAppointmentId}
+          onClose={() => setInvoiceAppointmentId(null)}
         />
       </div>
     </Layout>

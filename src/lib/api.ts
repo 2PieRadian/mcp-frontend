@@ -123,6 +123,7 @@ export function getErrorMessageFromResponseBody(
   return fallback;
 }
 
+
 export type ApiFieldError = {
   field: string;
   message: string;
@@ -2265,6 +2266,7 @@ export async function getTurnCredentials(
   return fallback;
 }
 
+
 /**
  * Saves and broadcasts an external meeting link (e.g. Google Meet)
  * when peers cannot connect via WebRTC.
@@ -2652,6 +2654,126 @@ export async function getInstantMeetingTurnCredentials(
   }
   return fallback;
 }
+
+// ── Appointment Invoices ────────────────────────────────────────────────────
+
+export type InvoiceLineItem = {
+  index: number;
+  title: string;
+  description: string;
+  qty: string;
+  taxableRate: number;
+  taxableAmount: number;
+  totalInclGst: number;
+};
+
+export type AppointmentInvoiceData = {
+  invoiceNumber: string;
+  invoiceDateIso: string;
+  invoiceDateDisplay: string;
+  paymentStatus: "Paid";
+  paymentMethod: "Razorpay";
+  appointmentId: number;
+  orderId: string;
+  paymentId: string;
+  currency: "INR";
+  company: {
+    brandName: string;
+    legalName: string;
+    addressLine1: string;
+    addressLine2: string;
+    cin: string;
+    gstin: string;
+    email: string;
+  };
+  billTo: {
+    name: string;
+    email: string;
+    phoneNumber: string | null;
+  };
+  consultation: {
+    appointmentId: number;
+    expertName: string;
+    expertTitle: string | null;
+    specializationName: string | null;
+    sessionDate: string;
+    sessionTime: string;
+    communicationMedium: CommunicationMedium;
+    communicationLabel: string;
+    isEmergency: boolean;
+  };
+  lineItems: InvoiceLineItem[];
+  summary: {
+    gstRatePercent: number;
+    cgstRatePercent: number;
+    sgstRatePercent: number;
+    subTotalTaxable: number;
+    gstAmount: number;
+    cgstAmount: number;
+    sgstAmount: number;
+    totalPaid: number;
+    balanceDue: number;
+    taxInclusiveNote: string;
+  };
+  terms: string[];
+};
+
+export async function getAppointmentInvoice(
+  appointmentId: number,
+): Promise<AppointmentInvoiceData> {
+  const res = await fetch(
+    `${BACKEND_URL}/api/v1/appointments/${appointmentId}/invoice`,
+    {
+      method: "GET",
+      headers: getAuthHeaders(),
+    },
+  );
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new ApiHttpError(
+      (data?.message as string) || "Failed to load invoice",
+      res.status,
+    );
+  }
+  return (data as { invoice: AppointmentInvoiceData }).invoice;
+}
+
+export async function downloadAppointmentInvoicePdf(
+  appointmentId: number,
+  invoiceNumber?: string,
+): Promise<void> {
+  const token =
+    window.localStorage.getItem("auth:token") ||
+    window.localStorage.getItem("token");
+  if (!token) throw new Error("Unauthorized");
+  const res = await fetch(
+    `${BACKEND_URL}/api/v1/appointments/${appointmentId}/invoice/pdf`,
+    {
+      method: "GET",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/pdf",
+      },
+    },
+  );
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({}));
+    throw new ApiHttpError(
+      (errData?.message as string) || "Failed to download invoice PDF",
+      res.status,
+    );
+  }
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `MindCurePath-Invoice-${invoiceNumber || `APT-${appointmentId}`}.pdf`;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 
 
 

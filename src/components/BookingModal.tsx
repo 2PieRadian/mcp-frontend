@@ -13,9 +13,11 @@ import {
   ExternalLink,
   AlertCircle,
   Zap,
+  FileText,
 } from "lucide-react";
 import { useBooking } from "../context/BookingContext";
 import { useAuth } from "../context/AuthContext";
+import AppointmentInvoiceModal from "./AppointmentInvoiceModal";
 import gsap from "gsap";
 import {
   initiateAppointment,
@@ -108,14 +110,17 @@ export default function BookingModal({
     meetLink: string | null;
     medium: CommunicationMedium;
     isEmergency?: boolean;
+    isPaid?: boolean;
   } | null>(null);
   const [openingMeetFromSuccess, setOpeningMeetFromSuccess] = useState(false);
+  const [showInvoiceModal, setShowInvoiceModal] = useState(false);
 
   // Clear booking state when modal opens
   useEffect(() => {
     if (isOpen) {
       setSuccessResult(null);
       setBookingError(null);
+      setShowInvoiceModal(false);
     }
   }, [isOpen]);
 
@@ -380,6 +385,7 @@ export default function BookingModal({
                 meetLink: ap.meetLink ?? null,
                 medium,
                 isEmergency: response.isEmergency,
+                isPaid: Number(ap.amount ?? paymentDetails.amount) > 0,
               });
             } catch (err: unknown) {
               let msg =
@@ -402,6 +408,7 @@ export default function BookingModal({
           meetLink: response.meetLink ?? null,
           medium,
           isEmergency: false,
+          isPaid: false,
         });
         setBookingInProgress(false);
       } else {
@@ -553,12 +560,24 @@ export default function BookingModal({
                       session.
                     </p>
                   )}
-                  <button
-                    onClick={handleClose}
-                    className="mt-8 px-6 py-2.5 bg-[#44666C] text-white rounded-xl hover:bg-[#365a62] font-medium"
-                  >
-                    Done
-                  </button>
+                  <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+                    {successResult.isPaid && (
+                      <button
+                        type="button"
+                        onClick={() => setShowInvoiceModal(true)}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-[#0F766E]/40 bg-[#E0ECEE]/80 text-[#0A3F3B] hover:bg-[#E0ECEE] font-semibold cursor-pointer"
+                      >
+                        <FileText className="w-4 h-4 text-[#0F766E]" />
+                        View Invoice
+                      </button>
+                    )}
+                    <button
+                      onClick={handleClose}
+                      className="px-6 py-2.5 bg-[#44666C] text-white rounded-xl hover:bg-[#365a62] font-medium cursor-pointer"
+                    >
+                      Done
+                    </button>
+                  </div>
                 </div>
               </div>
             ) : (
@@ -1041,6 +1060,11 @@ export default function BookingModal({
           </div>
         </div>
       )}
+      <AppointmentInvoiceModal
+        isOpen={showInvoiceModal}
+        appointmentId={successResult?.appointmentId ?? null}
+        onClose={() => setShowInvoiceModal(false)}
+      />
     </div>
   );
 }

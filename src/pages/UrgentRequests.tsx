@@ -3,6 +3,7 @@ import { Navigate, Link } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { useAuth } from "../context/AuthContext";
 import Layout from "../components/Layout";
+import AppointmentInvoiceModal from "../components/AppointmentInvoiceModal";
 import { usePollingNow } from "../hooks/usePollingNow";
 import {
   getMyUrgentRequests,
@@ -30,6 +31,7 @@ import {
   ExternalLink,
   Copy,
   RefreshCw,
+  FileText,
 } from "lucide-react";
 
 type UrgentStatusFilter = "" | UrgentRequestStatus | "EXPIRED_GROUP";
@@ -149,12 +151,14 @@ function UrgentRequestCard({
   nowMs,
   onPayNow,
   onRefresh,
+  onOpenInvoice,
   isRefreshing,
 }: {
   request: UrgentRequest;
   nowMs: number;
   onPayNow: (req: UrgentRequest) => void;
   onRefresh: () => void;
+  onOpenInvoice: (appointmentId: number) => void;
   isRefreshing: boolean;
 }) {
   const { t } = useTranslation("common");
@@ -391,6 +395,16 @@ function UrgentRequestCard({
                     {t("urgentRequestJoinMeeting")}
                   </button>
                 )}
+              {(request.totalAmount ?? 0) > 0 && (
+                <button
+                  type="button"
+                  onClick={() => onOpenInvoice(request.appointment!.id)}
+                  className="mt-2.5 flex items-center justify-center gap-2 w-full py-2.5 border border-[#0F766E]/35 bg-white hover:bg-[#E0ECEE]/60 text-[#0A3F3B] rounded-xl font-semibold text-sm transition-colors cursor-pointer"
+                >
+                  <FileText className="w-4 h-4 text-[#0F766E]" />
+                  View Tax Invoice
+                </button>
+              )}
             </div>
           )}
 
@@ -430,6 +444,7 @@ export default function UrgentRequests() {
   const [statusFilter, setStatusFilter] = useState<UrgentStatusFilter>("");
   const [payingRequestId, setPayingRequestId] = useState<number | null>(null);
   const [refreshingId, setRefreshingId] = useState<number | null>(null);
+  const [invoiceAppointmentId, setInvoiceAppointmentId] = useState<number | null>(null);
   // payingRequestId is tracked for potential future UI use (e.g. disabling buttons)
   void payingRequestId;
 
@@ -646,12 +661,18 @@ export default function UrgentRequests() {
                 nowMs={nowMs}
                 onPayNow={handlePayNow}
                 onRefresh={() => handleRefreshRequest(request.id)}
+                onOpenInvoice={setInvoiceAppointmentId}
                 isRefreshing={refreshingId === request.id}
               />
             ))}
           </div>
         )}
       </div>
+      <AppointmentInvoiceModal
+        isOpen={invoiceAppointmentId !== null}
+        appointmentId={invoiceAppointmentId}
+        onClose={() => setInvoiceAppointmentId(null)}
+      />
     </Layout>
   );
 }

@@ -21,6 +21,7 @@ import Dashboard from "./pages/Dashboard";
 import UrgentRequests from "./pages/UrgentRequests";
 import LiveClasses from "./pages/LiveClasses";
 import AppointmentVideoSession from "./pages/AppointmentVideoSession";
+import AppointmentInvoicePage from "./pages/AppointmentInvoicePage";
 import InstantVideoSession from "./pages/InstantVideoSession";
 import ExpertDetails from "./pages/ExpertDetails";
 import Wellness from "./pages/assessments/Wellness";
@@ -220,6 +221,10 @@ export default function App() {
               <Route
                 path="/appointments/:appointmentId/video"
                 element={<AppointmentVideoSession />}
+              />
+              <Route
+                path="/appointments/:appointmentId/invoice"
+                element={<AppointmentInvoicePage />}
               />
               <Route path="/meet/:roomCode" element={<InstantVideoSession />} />
 

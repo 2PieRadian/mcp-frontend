@@ -12,7 +12,9 @@ import {
   CreditCard,
   ExternalLink,
   Copy,
+  FileText,
 } from "lucide-react";
+import AppointmentInvoiceModal from "./AppointmentInvoiceModal";
 import gsap from "gsap";
 import {
   initiateUrgentRequest,
@@ -83,6 +85,7 @@ export default function UrgentRequestModal({
   const [appointmentResult, setAppointmentResult] =
     useState<VerifyUrgentPaymentResponse | null>(null);
   const [joiningSession, setJoiningSession] = useState(false);
+  const [showInvoiceModal, setShowInvoiceModal] = useState(false);
 
   const pollIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -97,6 +100,7 @@ export default function UrgentRequestModal({
       setContactCountdown(0);
       setPaymentCountdown(0);
       setAppointmentResult(null);
+      setShowInvoiceModal(false);
     }
   }, [isOpen]);
 
@@ -773,6 +777,15 @@ export default function UrgentRequestModal({
               </div>
 
               <button
+                type="button"
+                onClick={() => setShowInvoiceModal(true)}
+                className="w-full py-2.5 border border-[#0F766E]/40 bg-[#E0ECEE]/70 text-[#0A3F3B] rounded-xl font-semibold hover:bg-[#E0ECEE] transition-colors flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <FileText className="w-4 h-4 text-[#0F766E]" />
+                View Tax Invoice
+              </button>
+
+              <button
                 onClick={handleClose}
                 className="w-full py-2.5 border border-gray-300 text-gray-700 rounded-xl font-medium hover:bg-gray-50 transition-colors"
               >
@@ -828,6 +841,12 @@ export default function UrgentRequestModal({
           )}
         </div>
       </div>
+
+      <AppointmentInvoiceModal
+        isOpen={showInvoiceModal}
+        appointmentId={appointmentResult?.appointment?.id ?? null}
+        onClose={() => setShowInvoiceModal(false)}
+      />
     </div>
   );
 }
