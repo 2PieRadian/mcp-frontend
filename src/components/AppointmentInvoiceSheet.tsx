@@ -59,9 +59,17 @@ export default function AppointmentInvoiceSheet({
         {/* Section 1: Company Header & TAX INVOICE Title */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 px-5 py-5 border-b border-[#1E293B]">
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-[#0A3F3B] tracking-tight">
-              {invoice.company.legalName}
-            </h2>
+            <div className="flex items-center gap-2.5">
+              <img
+                src="/images/navbar/logo.png"
+                alt="MindCurePath"
+                draggable={false}
+                className="h-8 w-auto object-contain shrink-0"
+              />
+              <h2 className="text-base sm:text-lg font-bold text-[#0A3F3B] tracking-tight">
+                {invoice.company.legalName}
+              </h2>
+            </div>
             <div className="mt-1.5 text-xs text-[#52606D] space-y-0.5 leading-relaxed">
               <p>{invoice.company.addressLine1}</p>
               <p>{invoice.company.addressLine2}</p>
