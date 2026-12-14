@@ -153,7 +153,30 @@ export default function LiveClasses() {
     [myMemberships, selectedMembershipId],
   );
 
+  const activeEnrollmentByPlanId = useMemo(() => {
+    const map = new Map<number, StudentMembershipItem>();
+    const now = Date.now();
+    for (const m of myMemberships) {
+      const planId = m.planId ?? m.plan?.id;
+      if (!planId) continue;
+      const endMs = new Date(m.endDate).getTime();
+      const isActive =
+        m.status === "ACTIVE" && (Number.isNaN(endMs) || endMs >= now);
+      if ((isActive || m.status === "PAUSED") && !map.has(planId)) {
+        map.set(planId, m);
+      }
+    }
+    return map;
+  }, [myMemberships]);
+
   const handleOpenEnroll = (plan: PublicMembershipPlan) => {
+    const enrolled = activeEnrollmentByPlanId.get(plan.id);
+    if (enrolled) {
+      setSelectedMembershipId(enrolled.id);
+      setClassFilter("upcoming");
+      setTab("my");
+      return;
+    }
     if (!user) {
       navigate(loginPathWithRedirect("/live-classes", ""));
       return;
@@ -342,70 +365,100 @@ export default function LiveClasses() {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6">
-                {filteredPlans.map((plan) => (
-                  <div
-                    key={plan.id}
-                    className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 sm:p-6 flex flex-col justify-between space-y-5"
-                  >
-                    <div className="space-y-3">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 truncate">
-                          {plan.specialization?.name}
-                        </span>
-                        <span className="text-xs font-semibold text-gray-500 shrink-0">
-                          {plan.durationLabel}
-                        </span>
-                      </div>
-
-                      <div>
-                        <h3 className="text-xl font-bold tracking-tight text-[#1e2d35] leading-snug">
-                          {plan.title}
-                        </h3>
-                        {plan.description && (
-                          <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
-                            {plan.description}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1e2d35]">
-                        ₹{plan.price.toLocaleString("en-IN")}
-                        <span className="text-xs sm:text-sm font-medium text-slate-500">
-                          {" "}
-                          / {plan.durationLabel}
-                        </span>
-                      </div>
-
-                      <ul className="space-y-2 text-sm text-gray-700 pt-2.5 border-t border-gray-100">
-                        <li className="flex items-center gap-2">
-                          <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                          <span>
-                            <strong>{plan.classesPerWeek}</strong> live interactive{" "}
-                            {plan.classesPerWeek === 1 ? "class" : "classes"} per week
-                          </span>
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Clock className="w-4 h-4 text-emerald-600 shrink-0" />
-                          <span>
-                            <strong>{plan.classDurationMinutes} mins</strong> per session
-                          </span>
-                        </li>
-                        <li className="flex items-center gap-2">
-                          <Calendar className="w-4 h-4 text-emerald-600 shrink-0" />
-                          <span>Flexible days scheduled by your teacher</span>
-                        </li>
-                      </ul>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() => handleOpenEnroll(plan)}
-                      className="w-full py-3 rounded-xl bg-[#44666C] hover:bg-[#365a62] text-white font-semibold text-sm transition-colors cursor-pointer"
+                {filteredPlans.map((plan) => {
+                  const enrolledMembership = activeEnrollmentByPlanId.get(plan.id);
+                  return (
+                    <div
+                      key={plan.id}
+                      className="bg-white rounded-2xl border border-gray-200 shadow-sm p-5 sm:p-6 flex flex-col justify-between space-y-5"
                     >
-                      Enroll Now
-                    </button>
-                  </div>
-                ))}
+                      <div className="space-y-3">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 truncate">
+                            {plan.specialization?.name}
+                          </span>
+                          <div className="flex items-center gap-2 shrink-0">
+                            {enrolledMembership && (
+                              <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                                <CheckCircle2 className="w-3 h-3" />
+                                {enrolledMembership.status === "PAUSED"
+                                  ? "Paused"
+                                  : "Enrolled"}
+                              </span>
+                            )}
+                            <span className="text-xs font-semibold text-gray-500">
+                              {plan.durationLabel}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div>
+                          <h3 className="text-xl font-bold tracking-tight text-[#1e2d35] leading-snug">
+                            {plan.title}
+                          </h3>
+                          {plan.description && (
+                            <p className="text-sm text-slate-600 mt-1.5 leading-relaxed">
+                              {plan.description}
+                            </p>
+                          )}
+                        </div>
+
+                        {!enrolledMembership && (
+                          <div className="text-2xl sm:text-3xl font-extrabold tracking-tight text-[#1e2d35]">
+                            ₹{plan.price.toLocaleString("en-IN")}
+                            <span className="text-xs sm:text-sm font-medium text-slate-500">
+                              {" "}
+                              / {plan.durationLabel}
+                            </span>
+                          </div>
+                        )}
+
+                        <ul className="space-y-2 text-sm text-gray-700 pt-2.5 border-t border-gray-100">
+                          <li className="flex items-center gap-2">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                            <span>
+                              <strong>{plan.classesPerWeek}</strong> live interactive{" "}
+                              {plan.classesPerWeek === 1 ? "class" : "classes"} per week
+                            </span>
+                          </li>
+                          <li className="flex items-center gap-2">
+                            <Clock className="w-4 h-4 text-emerald-600 shrink-0" />
+                            <span>
+                              <strong>{plan.classDurationMinutes} mins</strong> per session
+                            </span>
+                          </li>
+                          <li className="flex items-center gap-2">
+                            <Calendar className="w-4 h-4 text-emerald-600 shrink-0" />
+                            <span>Flexible days scheduled by your teacher</span>
+                          </li>
+                        </ul>
+                      </div>
+
+                      {enrolledMembership ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setSelectedMembershipId(enrolledMembership.id);
+                            setClassFilter("upcoming");
+                            setTab("my");
+                          }}
+                          className="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-[#44666C] hover:bg-[#365a62] text-white font-semibold text-sm transition-colors cursor-pointer"
+                        >
+                          <span>Go to Course</span>
+                          <ArrowRight className="w-4 h-4" />
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEnroll(plan)}
+                          className="w-full py-3 rounded-xl bg-[#44666C] hover:bg-[#365a62] text-white font-semibold text-sm transition-colors cursor-pointer"
+                        >
+                          Enroll Now
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
