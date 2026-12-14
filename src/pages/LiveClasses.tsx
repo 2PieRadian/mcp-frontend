@@ -380,7 +380,7 @@ export default function LiveClasses() {
                         <li className="flex items-center gap-2">
                           <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                           <span>
-                            <strong>{plan.classesPerWeek}</strong> live 1:1{" "}
+                            <strong>{plan.classesPerWeek}</strong> live interactive{" "}
                             {plan.classesPerWeek === 1 ? "class" : "classes"} per week
                           </span>
                         </li>
@@ -428,10 +428,48 @@ export default function LiveClasses() {
           </div>
         ) : selectedMembership ? (
           (() => {
-            const allAppointments = [...(selectedMembership.appointments || [])].sort(
+            type UnifiedClassItem = {
+              key: string;
+              id: number;
+              isSfu: boolean;
+              isGroup: boolean;
+              title: string;
+              startAt: string;
+              status: string;
+              attended?: boolean;
+              connectedSeconds?: number;
+            };
+
+            const sfuItems: UnifiedClassItem[] = (
+              selectedMembership.liveClassSessions || []
+            ).map((s) => ({
+              key: `sfu-${s.id}`,
+              id: s.id,
+              isSfu: true,
+              isGroup: Boolean(s.isGroupSession || s.batchId),
+              title: s.title?.trim() || "Interactive Live Class",
+              startAt: s.startAt,
+              status: s.status,
+              attended: Boolean(s.myAttendance?.attended),
+              connectedSeconds: s.myAttendance?.connectedSeconds ?? 0,
+            }));
+
+            const legacyItems: UnifiedClassItem[] = (
+              selectedMembership.appointments || []
+            ).map((a) => ({
+              key: `apt-${a.id}`,
+              id: a.id,
+              isSfu: false,
+              isGroup: false,
+              title: a.userConcern?.trim() || "Live Class",
+              startAt: a.startAt,
+              status: a.status,
+            }));
+
+            const allAppointments = [...sfuItems, ...legacyItems].sort(
               (a, b) => new Date(b.startAt).getTime() - new Date(a.startAt).getTime(),
             );
-            const upcomingAppointments = [...(selectedMembership.appointments || [])]
+            const upcomingAppointments = [...sfuItems, ...legacyItems]
               .filter(
                 (a) => a.status === "SCHEDULED" || a.status === "IN_PROGRESS",
               )
@@ -483,6 +521,11 @@ export default function LiveClasses() {
                       </h2>
 
                       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm font-medium text-slate-600">
+                        {selectedMembership.batch && (
+                          <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-sky-50 text-sky-800 border border-sky-200/70">
+                            Batch: {selectedMembership.batch.title}
+                          </span>
+                        )}
                         <span className="inline-flex items-center gap-1.5">
                           <Calendar className="w-4 h-4 text-[#44666C]/80 shrink-0" />
                           {formatShortDate(selectedMembership.startDate)} –{" "}
@@ -560,12 +603,11 @@ export default function LiveClasses() {
                         const canJoin =
                           apt.status === "SCHEDULED" ||
                           apt.status === "IN_PROGRESS";
-                        const classNameTitle =
-                          apt.userConcern?.trim() || "1:1 Live Class";
+                        const classNameTitle = apt.title;
 
                         return (
                           <div
-                            key={apt.id}
+                            key={apt.key}
                             className="p-4 sm:p-5 rounded-xl border border-slate-200/90 bg-slate-50/40 hover:bg-white hover:border-slate-300/90 transition-all flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
                           >
                             <div className="min-w-0 space-y-2">
@@ -578,6 +620,19 @@ export default function LiveClasses() {
                                 >
                                   {badge.label}
                                 </span>
+                                {apt.isGroup && (
+                                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200/70">
+                                    Group SFU
+                                  </span>
+                                )}
+                                {apt.attended && (
+                                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                                    Attended
+                                    {apt.connectedSeconds && apt.connectedSeconds > 0
+                                      ? ` · ${Math.max(1, Math.round(apt.connectedSeconds / 60))}m`
+                                      : ""}
+                                  </span>
+                                )}
                               </div>
                               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm font-medium text-slate-600">
                                 <span className="inline-flex items-center gap-1.5">
@@ -597,12 +652,16 @@ export default function LiveClasses() {
                               <button
                                 type="button"
                                 onClick={() =>
-                                  navigate(`/appointments/${apt.id}/video`)
+                                  navigate(
+                                    apt.isSfu
+                                      ? `/live-classes/session/${apt.id}`
+                                      : `/appointments/${apt.id}/video`,
+                                  )
                                 }
                                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#44666C] hover:bg-[#365a62] text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer shrink-0"
                               >
                                 <Video className="w-4 h-4" />
-                                Join 1:1 Class
+                                Join Live Class
                               </button>
                             )}
                           </div>
@@ -617,7 +676,10 @@ export default function LiveClasses() {
         ) : (
           <div className="space-y-4 sm:space-y-6">
             {myMemberships.map((m) => {
-              const allAppointments = m.appointments || [];
+              const allAppointments = [
+                ...(m.liveClassSessions || []),
+                ...(m.appointments || []),
+              ];
               const upcomingCount = allAppointments.filter(
                 (a) => a.status === "SCHEDULED" || a.status === "IN_PROGRESS",
               ).length;
@@ -691,6 +753,7 @@ export default function LiveClasses() {
                         classes scheduled
                       </span>
                       <span className="text-gray-500">
+                        {m.weeklyProgress.attendedTotal ?? m.weeklyProgress.completedClasses} attended ·{" "}
                         {m.weeklyProgress.completedClasses} completed total
                       </span>
                     </div>

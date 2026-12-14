@@ -20,6 +20,7 @@ import ExpertsDashboard from "./pages/dashboards/ExpertsDashboard";
 import Dashboard from "./pages/Dashboard";
 import UrgentRequests from "./pages/UrgentRequests";
 import LiveClasses from "./pages/LiveClasses";
+import LiveClassVideoSession from "./pages/LiveClassVideoSession";
 import AppointmentVideoSession from "./pages/AppointmentVideoSession";
 import AppointmentInvoicePage from "./pages/AppointmentInvoicePage";
 import InstantVideoSession from "./pages/InstantVideoSession";
@@ -217,6 +218,10 @@ export default function App() {
                 element={<UrgentRequests />}
               />
               <Route path="/live-classes" element={<LiveClasses />} />
+              <Route
+                path="/live-classes/session/:sessionId"
+                element={<LiveClassVideoSession />}
+              />
               <Route path="/dashboard/expert" element={<ExpertsDashboard />} />
               <Route
                 path="/appointments/:appointmentId/video"

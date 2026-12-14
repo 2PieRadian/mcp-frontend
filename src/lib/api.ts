@@ -2322,6 +2322,7 @@ export type PublicMembershipPlan = {
   price: number;
   classesPerWeek: number;
   classDurationMinutes: number;
+  maxStudentsPerBatch?: number;
   communicationMedium: "VIDEO" | "CALL" | "CHAT";
   isActive: boolean;
   specialization: Specialization & { domain?: { id: number; name: string } };
@@ -2330,6 +2331,8 @@ export type PublicMembershipPlan = {
 
 export type MembershipWeeklyProgress = {
   classesThisWeek: number;
+  attendedThisWeek?: number;
+  attendedTotal?: number;
   classesPerWeek: number;
   remainingThisWeek: number;
   completedClasses: number;
@@ -2338,10 +2341,82 @@ export type MembershipWeeklyProgress = {
   weekEnd: string;
 };
 
+export type LiveClassAttendanceItem = {
+  id?: number;
+  sessionId?: number;
+  membershipId?: number;
+  userId?: number;
+  joinedAt?: string | null;
+  lastJoinedAt?: string | null;
+  leftAt?: string | null;
+  connectedSeconds: number;
+  joinCount: number;
+  attended: boolean;
+  user?: {
+    id: number;
+    name?: string | null;
+    email?: string;
+    avatar?: string | null;
+  };
+};
+
+export type LiveClassSessionItem = {
+  id: number;
+  roomCode: string;
+  batchId?: number | null;
+  membershipId?: number | null;
+  expertId: number;
+  specializationId: number;
+  title?: string | null;
+  startAt: string;
+  endAt: string;
+  durationMinutes: number;
+  status: "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED" | "NO_SHOW";
+  sessionNumber?: number | null;
+  meetLink?: string;
+  isGroupSession?: boolean;
+  specialization?: Specialization;
+  myAttendance?: LiveClassAttendanceItem | null;
+  attendances?: LiveClassAttendanceItem[];
+  attendedCount?: number;
+  liveParticipantCount?: number;
+};
+
+export type LiveClassBatchSummary = {
+  id: number;
+  title: string;
+  maxStudents: number;
+  classesPerWeek: number;
+  classDurationMinutes: number;
+  isActive: boolean;
+  enrolledCount?: number;
+};
+
+export type ExpertLiveClassBatchItem = {
+  id: number;
+  title: string;
+  planId: number;
+  specializationId: number;
+  expertId?: number | null;
+  maxStudents: number;
+  classesPerWeek: number;
+  classDurationMinutes: number;
+  isActive: boolean;
+  notes?: string | null;
+  plan: PublicMembershipPlan;
+  specialization: Specialization;
+  enrollments: StudentMembershipItem[];
+  activeStudentCount: number;
+  sessions: LiveClassSessionItem[];
+  weeklyProgress: MembershipWeeklyProgress;
+};
+
 export type StudentMembershipItem = {
   id: number;
   userId: number;
   expertId?: number | null;
+  batchId?: number | null;
+  batch?: LiveClassBatchSummary | null;
   planId: number;
   specializationId: number;
   status: MembershipStatus;
@@ -2372,6 +2447,7 @@ export type StudentMembershipItem = {
   plan: PublicMembershipPlan;
   specialization: Specialization;
   appointments: MyAppointment[];
+  liveClassSessions?: LiveClassSessionItem[];
   weeklyProgress: MembershipWeeklyProgress;
 };
 
@@ -2537,6 +2613,274 @@ export async function cancelLiveClass(
   const data = await res.json();
   if (!res.ok) throw new Error(data?.message || "Failed to cancel live class");
   return data;
+}
+
+export async function getExpertLiveClassBatches(): Promise<
+  ExpertLiveClassBatchItem[]
+> {
+  const token = getStoredToken();
+  if (!token) throw new Error("Unauthorized");
+  const res = await fetch(`${BACKEND_URL}/api/v1/memberships/expert/batches`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message || "Failed to fetch batches");
+  return data.batches || [];
+}
+
+export async function scheduleBatchSession(
+  batchId: number,
+  payload: { startAt: string; topic?: string },
+): Promise<{ message: string; session: LiveClassSessionItem }> {
+  const token = getStoredToken();
+  if (!token) throw new Error("Unauthorized");
+  const res = await fetch(
+    `${BACKEND_URL}/api/v1/memberships/batches/${batchId}/schedule-session`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message || "Failed to schedule batch session");
+  return data;
+}
+
+export async function rescheduleLiveClassSession(
+  sessionId: number,
+  payload: { startAt: string; topic?: string },
+): Promise<{ message: string; session: LiveClassSessionItem }> {
+  const token = getStoredToken();
+  if (!token) throw new Error("Unauthorized");
+  const res = await fetch(
+    `${BACKEND_URL}/api/v1/memberships/sessions/${sessionId}/reschedule`,
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message || "Failed to reschedule session");
+  return data;
+}
+
+export async function cancelLiveClassSession(
+  sessionId: number,
+  reason?: string,
+): Promise<{ message: string }> {
+  const token = getStoredToken();
+  if (!token) throw new Error("Unauthorized");
+  const res = await fetch(
+    `${BACKEND_URL}/api/v1/memberships/sessions/${sessionId}/cancel`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ reason }),
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message || "Failed to cancel session");
+  return data;
+}
+
+export interface LiveClassSessionDetailsResponse {
+  role: "TEACHER" | "STUDENT";
+  livekitEnabled: boolean;
+  session: {
+    id: number;
+    roomCode: string;
+    title: string;
+    subjectName: string;
+    batchTitle?: string | null;
+    maxParticipants: number;
+    startAt: string;
+    endAt: string;
+    durationMinutes: number;
+    status: string;
+    teacher: {
+      expertId: number;
+      userId: number;
+      name: string;
+      avatar?: string | null;
+    };
+    liveParticipantCount: number;
+    myAttendance?: LiveClassAttendanceItem | null;
+    attendances?: LiveClassAttendanceItem[];
+  };
+}
+
+export async function getLiveClassSessionDetails(
+  sessionId: number,
+): Promise<LiveClassSessionDetailsResponse> {
+  const token = getStoredToken();
+  if (!token) throw new Error("Unauthorized");
+  const res = await fetch(
+    `${BACKEND_URL}/api/v1/memberships/sessions/${sessionId}`,
+    {
+      headers: { Authorization: `Bearer ${token}` },
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message || "Failed to load live class");
+  return data;
+}
+
+export async function issueLiveClassSessionToken(sessionId: number): Promise<{
+  token: string;
+  url: string;
+  identity: string;
+  roomCode: string;
+  role: "TEACHER" | "STUDENT";
+  maxParticipants: number;
+  remainingSeconds: number;
+  durationSeconds: number;
+  endAt: string;
+}> {
+  const token = getStoredToken();
+  if (!token) throw new Error("Unauthorized");
+  const res = await fetch(
+    `${BACKEND_URL}/api/v1/memberships/sessions/${sessionId}/token`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) {
+    const err = new Error(data?.message || "Failed to join live class") as Error & {
+      status?: number;
+      reason?: string;
+    };
+    err.status = res.status;
+    err.reason = data?.reason;
+    throw err;
+  }
+  return data;
+}
+
+export async function heartbeatLiveClassSession(
+  sessionId: number,
+  deltaSeconds = 15,
+): Promise<{ status: string; ended: boolean }> {
+  const token = getStoredToken();
+  if (!token) throw new Error("Unauthorized");
+  const res = await fetch(
+    `${BACKEND_URL}/api/v1/memberships/sessions/${sessionId}/heartbeat`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ deltaSeconds }),
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message || "Heartbeat failed");
+  return data;
+}
+
+export async function leaveLiveClassSession(sessionId: number): Promise<void> {
+  const token = getStoredToken();
+  if (!token) return;
+  await fetch(`${BACKEND_URL}/api/v1/memberships/sessions/${sessionId}/leave`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Authorization: `Bearer ${token}`,
+    },
+    keepalive: true,
+  }).catch(() => {});
+}
+
+export async function moderateLiveClassMute(
+  sessionId: number,
+  payload: { targetIdentity: string; kind?: "audio" | "video"; muted?: boolean },
+): Promise<void> {
+  const token = getStoredToken();
+  if (!token) throw new Error("Unauthorized");
+  const res = await fetch(
+    `${BACKEND_URL}/api/v1/memberships/sessions/${sessionId}/moderate/mute`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message || "Failed to mute participant");
+}
+
+export async function moderateLiveClassMuteAll(sessionId: number): Promise<void> {
+  const token = getStoredToken();
+  if (!token) throw new Error("Unauthorized");
+  const res = await fetch(
+    `${BACKEND_URL}/api/v1/memberships/sessions/${sessionId}/moderate/mute-all`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message || "Failed to mute all students");
+}
+
+export async function moderateLiveClassRemove(
+  sessionId: number,
+  targetIdentity: string,
+): Promise<void> {
+  const token = getStoredToken();
+  if (!token) throw new Error("Unauthorized");
+  const res = await fetch(
+    `${BACKEND_URL}/api/v1/memberships/sessions/${sessionId}/moderate/remove`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ targetIdentity }),
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message || "Failed to remove participant");
+}
+
+export async function endLiveClassSessionApi(sessionId: number): Promise<void> {
+  const token = getStoredToken();
+  if (!token) throw new Error("Unauthorized");
+  const res = await fetch(
+    `${BACKEND_URL}/api/v1/memberships/sessions/${sessionId}/end`,
+    {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+  const data = await res.json();
+  if (!res.ok) throw new Error(data?.message || "Failed to end class");
 }
 
 export interface PublicInstantMeetingInfo {
