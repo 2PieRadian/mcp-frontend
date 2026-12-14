@@ -20,6 +20,8 @@ import {
   Users,
   Video,
   VideoOff,
+  Volume2,
+  VolumeX,
   WifiOff,
   X,
 } from "lucide-react";
@@ -37,6 +39,7 @@ import { DeviceSettingsModal } from "./DeviceSettingsModal";
 import { FloatingControlsBar } from "./FloatingControlsBar";
 import { getInstantMeetingToken } from "../lib/api";
 import { isScreenShareSupported } from "../lib/screenShareSupport";
+import { useLocalParticipantMutes } from "../lib/useLocalParticipantMutes";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -194,21 +197,33 @@ function ParticipantTile({
   participant,
   compact = false,
   isPinned = false,
+  isAudioLocallyMuted = false,
+  isVideoLocallyMuted = false,
   onTogglePin,
   onExpand,
+  onToggleLocalAudioMute,
+  onToggleLocalVideoMute,
 }: {
   participant: ParticipantViewModel;
   compact?: boolean;
   isPinned?: boolean;
+  isAudioLocallyMuted?: boolean;
+  isVideoLocallyMuted?: boolean;
   onTogglePin?: () => void;
   onExpand?: () => void;
+  onToggleLocalAudioMute?: () => void;
+  onToggleLocalVideoMute?: () => void;
 }) {
   const hasActiveVideo = Boolean(
-    participant.isCameraEnabled && participant.cameraTrack,
+    participant.isCameraEnabled &&
+      participant.cameraTrack &&
+      !isVideoLocallyMuted,
   );
   const displayName = participant.isLocal
     ? `${participant.name} (You)`
     : participant.name;
+  const btnSizeClass = compact ? "h-6 w-6" : "h-7 w-7";
+  const iconSizeClass = compact ? "h-3 w-3" : "h-3.5 w-3.5";
 
   return (
     <div
@@ -216,7 +231,7 @@ function ParticipantTile({
       className={`group relative w-full h-full overflow-hidden rounded-2xl bg-[#181d26] border transition-colors ${
         isPinned
           ? "border-sky-400/70 ring-2 ring-sky-400/35"
-          : participant.isSpeaking
+          : participant.isSpeaking && !isAudioLocallyMuted
             ? "border-[#7eb8aa] ring-2 ring-[#7eb8aa]/50"
             : "border-white/[0.08]"
       }`}
@@ -249,21 +264,84 @@ function ParticipantTile({
           {!compact && (
             <p className="text-xs text-slate-400 flex items-center gap-1.5">
               <VideoOff className="h-3.5 w-3.5" />
-              Camera off
+              {isVideoLocallyMuted ? "Video muted by you" : "Camera off"}
             </p>
           )}
         </div>
       )}
 
-      {/* Pin / Expand Actions */}
-      {(onTogglePin || onExpand) && (
+      {/* Quick Actions (Local Mute Audio/Video, Pin, Expand) */}
+      {(onTogglePin ||
+        onExpand ||
+        onToggleLocalAudioMute ||
+        onToggleLocalVideoMute) && (
         <div
           className={`absolute top-2 right-2 z-20 flex items-center gap-1 transition-opacity duration-150 ${
-            isPinned
+            isPinned || isAudioLocallyMuted || isVideoLocallyMuted
               ? "opacity-100"
               : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-within:opacity-100"
           }`}
         >
+          {!participant.isLocal && onToggleLocalAudioMute && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleLocalAudioMute();
+              }}
+              title={
+                isAudioLocallyMuted
+                  ? "Unmute audio for you"
+                  : "Mute audio for you"
+              }
+              aria-label={
+                isAudioLocallyMuted
+                  ? `Unmute ${participant.name} audio for you`
+                  : `Mute ${participant.name} audio for you`
+              }
+              className={`flex ${btnSizeClass} items-center justify-center rounded-full backdrop-blur-md border transition-colors ${
+                isAudioLocallyMuted
+                  ? "bg-[#d93025]/90 border-red-300/40 text-white"
+                  : "bg-black/55 border-white/15 text-white/90 hover:bg-black/80 hover:text-white"
+              }`}
+            >
+              {isAudioLocallyMuted ? (
+                <VolumeX className={iconSizeClass} />
+              ) : (
+                <Volume2 className={iconSizeClass} />
+              )}
+            </button>
+          )}
+          {!participant.isLocal && onToggleLocalVideoMute && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleLocalVideoMute();
+              }}
+              title={
+                isVideoLocallyMuted
+                  ? "Show video for you"
+                  : "Disable video for you"
+              }
+              aria-label={
+                isVideoLocallyMuted
+                  ? `Show ${participant.name} video for you`
+                  : `Disable ${participant.name} video for you`
+              }
+              className={`flex ${btnSizeClass} items-center justify-center rounded-full backdrop-blur-md border transition-colors ${
+                isVideoLocallyMuted
+                  ? "bg-[#d93025]/90 border-red-300/40 text-white"
+                  : "bg-black/55 border-white/15 text-white/90 hover:bg-black/80 hover:text-white"
+              }`}
+            >
+              {isVideoLocallyMuted ? (
+                <VideoOff className={iconSizeClass} />
+              ) : (
+                <Video className={iconSizeClass} />
+              )}
+            </button>
+          )}
           {onTogglePin && (
             <button
               type="button"
@@ -273,16 +351,16 @@ function ParticipantTile({
               }}
               title={isPinned ? "Unpin" : "Pin video"}
               aria-label={isPinned ? "Unpin video" : "Pin video"}
-              className={`flex h-7 w-7 items-center justify-center rounded-full backdrop-blur-md border transition-colors ${
+              className={`flex ${btnSizeClass} items-center justify-center rounded-full backdrop-blur-md border transition-colors ${
                 isPinned
                   ? "bg-sky-500/90 border-sky-300/40 text-white"
                   : "bg-black/55 border-white/15 text-white/90 hover:bg-black/80 hover:text-white"
               }`}
             >
               {isPinned ? (
-                <PinOff className="h-3.5 w-3.5" />
+                <PinOff className={iconSizeClass} />
               ) : (
-                <Pin className="h-3.5 w-3.5" />
+                <Pin className={iconSizeClass} />
               )}
             </button>
           )}
@@ -295,9 +373,9 @@ function ParticipantTile({
               }}
               title="Expand video"
               aria-label="Expand video"
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white/90 hover:bg-black/80 hover:text-white transition-colors"
+              className={`flex ${btnSizeClass} items-center justify-center rounded-full bg-black/55 backdrop-blur-md border border-white/15 text-white/90 hover:bg-black/80 hover:text-white transition-colors`}
             >
-              <Maximize2 className="h-3.5 w-3.5" />
+              <Maximize2 className={iconSizeClass} />
             </button>
           )}
         </div>
@@ -317,11 +395,22 @@ function ParticipantTile({
           {displayName}
         </span>
 
-        {!participant.isMicEnabled && (
-          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#d93025]/90 text-white shadow">
-            <MicOff className="h-3 w-3" />
-          </span>
-        )}
+        <div className="flex items-center gap-1 shrink-0">
+          {isAudioLocallyMuted && (
+            <span
+              title="Audio muted by you"
+              className="flex h-6 items-center gap-1 rounded-full bg-[#d93025]/90 px-2 text-[10px] font-semibold text-white shadow"
+            >
+              <VolumeX className="h-3 w-3" />
+              {!compact && <span>Muted</span>}
+            </span>
+          )}
+          {!participant.isMicEnabled && !isAudioLocallyMuted && (
+            <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#d93025]/90 text-white shadow">
+              <MicOff className="h-3 w-3" />
+            </span>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -377,8 +466,17 @@ export function InstantWebRTCSession({
 
   const [toastMessage, setToastMessage] = useState<{
     message: string;
-    type: "join" | "leave";
+    type: "join" | "leave" | "info";
   } | null>(null);
+
+  const {
+    locallyMutedAudioIds,
+    locallyMutedVideoIds,
+    toggleLocalAudioMute,
+    toggleLocalVideoMute,
+    enforceLocalMutesOnPublication,
+    resetLocalMutes,
+  } = useLocalParticipantMutes();
 
   const [remainingSeconds, setRemainingSeconds] = useState<number | null>(null);
   const [totalDurationSeconds, setTotalDurationSeconds] = useState<
@@ -709,9 +807,17 @@ export function InstantWebRTCSession({
           });
           syncParticipantsFromRoom(room);
         })
-        .on(RoomEvent.TrackPublished, handleSync)
+        .on(RoomEvent.TrackPublished, (pub, participant) => {
+          if (!active) return;
+          enforceLocalMutesOnPublication(pub, participant);
+          syncParticipantsFromRoom(room);
+        })
         .on(RoomEvent.TrackUnpublished, handleSync)
-        .on(RoomEvent.TrackSubscribed, handleSync)
+        .on(RoomEvent.TrackSubscribed, (_track, pub, participant) => {
+          if (!active) return;
+          enforceLocalMutesOnPublication(pub, participant);
+          syncParticipantsFromRoom(room);
+        })
         .on(RoomEvent.TrackUnsubscribed, handleSync)
         .on(RoomEvent.TrackMuted, handleSync)
         .on(RoomEvent.TrackUnmuted, handleSync)
@@ -805,6 +911,7 @@ export function InstantWebRTCSession({
       roomRef.current = null;
       currentSocket?.emit("leave-instant-room");
       currentSocket?.disconnect();
+      resetLocalMutes();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [roomCode, participantId, backendUrl]);
@@ -826,6 +933,30 @@ export function InstantWebRTCSession({
     } catch (err) {
       console.error("Error switching device:", err);
     }
+  };
+
+  const handleToggleLocalAudioMute = (p: ParticipantViewModel) => {
+    if (p.isLocal) return;
+    const nowMuted = toggleLocalAudioMute(p.identity, roomRef.current);
+    if (roomRef.current) syncParticipantsFromRoom(roomRef.current);
+    setToastMessage({
+      message: nowMuted
+        ? `Muted ${p.name}'s audio for you`
+        : `Unmuted ${p.name}'s audio for you`,
+      type: "info",
+    });
+  };
+
+  const handleToggleLocalVideoMute = (p: ParticipantViewModel) => {
+    if (p.isLocal) return;
+    const nowDisabled = toggleLocalVideoMute(p.identity, roomRef.current);
+    if (roomRef.current) syncParticipantsFromRoom(roomRef.current);
+    setToastMessage({
+      message: nowDisabled
+        ? `Disabled ${p.name}'s video for you`
+        : `Enabled ${p.name}'s video for you`,
+      type: "info",
+    });
   };
 
   const toggleVideo = async () => {
@@ -1093,28 +1224,34 @@ export function InstantWebRTCSession({
   return (
     <div className="relative flex flex-1 flex-col lg:flex-row overflow-hidden bg-[#14181f] select-none">
       {/* Hidden audio playback for all subscribed remote audio & screen audio tracks */}
-      {remoteParticipants.map((p) => (
-        <span key={`audio-wrap-${p.identity}`}>
-          {p.audioTrack && (
-            <RemoteAudioElement
-              track={p.audioTrack}
-              outputDeviceId={selectedAudioOutput}
-            />
-          )}
-          {p.screenAudioTrack && (
-            <RemoteAudioElement
-              track={p.screenAudioTrack}
-              outputDeviceId={selectedAudioOutput}
-            />
-          )}
-        </span>
-      ))}
+      {remoteParticipants
+        .filter((p) => !locallyMutedAudioIds.has(p.identity))
+        .map((p) => (
+          <span key={`audio-wrap-${p.identity}`}>
+            {p.audioTrack && (
+              <RemoteAudioElement
+                track={p.audioTrack}
+                outputDeviceId={selectedAudioOutput}
+              />
+            )}
+            {p.screenAudioTrack && (
+              <RemoteAudioElement
+                track={p.screenAudioTrack}
+                outputDeviceId={selectedAudioOutput}
+              />
+            )}
+          </span>
+        ))}
 
       {/* Toast Notification */}
       {toastMessage && (
         <Badge
           className={`absolute ${onTimerUpdate ? "top-4" : "top-14"} left-1/2 -translate-x-1/2 z-50 px-5 py-2 rounded-full text-sm font-medium text-white shadow-lg border-0 ${
-            toastMessage.type === "join" ? "bg-[#44666C]" : "bg-red-500"
+            toastMessage.type === "join"
+              ? "bg-[#44666C]"
+              : toastMessage.type === "info"
+                ? "bg-[#121a24]/95 border border-white/15"
+                : "bg-red-500"
           }`}
         >
           {toastMessage.message}
@@ -1312,6 +1449,14 @@ export function InstantWebRTCSession({
                         spotlightParticipant.identity,
                         "camera",
                       )}
+                      isAudioLocallyMuted={
+                        !spotlightParticipant.isLocal &&
+                        locallyMutedAudioIds.has(spotlightParticipant.identity)
+                      }
+                      isVideoLocallyMuted={
+                        !spotlightParticipant.isLocal &&
+                        locallyMutedVideoIds.has(spotlightParticipant.identity)
+                      }
                       onTogglePin={() =>
                         togglePinTarget({
                           identity: spotlightParticipant.identity,
@@ -1323,6 +1468,16 @@ export function InstantWebRTCSession({
                           identity: spotlightParticipant.identity,
                           kind: "camera",
                         })
+                      }
+                      onToggleLocalAudioMute={
+                        spotlightParticipant.isLocal
+                          ? undefined
+                          : () => handleToggleLocalAudioMute(spotlightParticipant)
+                      }
+                      onToggleLocalVideoMute={
+                        spotlightParticipant.isLocal
+                          ? undefined
+                          : () => handleToggleLocalVideoMute(spotlightParticipant)
                       }
                     />
                   )}
@@ -1395,6 +1550,12 @@ export function InstantWebRTCSession({
                         participant={p}
                         compact
                         isPinned={isTargetPinned(p.identity, "camera")}
+                        isAudioLocallyMuted={
+                          !p.isLocal && locallyMutedAudioIds.has(p.identity)
+                        }
+                        isVideoLocallyMuted={
+                          !p.isLocal && locallyMutedVideoIds.has(p.identity)
+                        }
                         onTogglePin={() =>
                           togglePinTarget({
                             identity: p.identity,
@@ -1406,6 +1567,16 @@ export function InstantWebRTCSession({
                             identity: p.identity,
                             kind: "camera",
                           })
+                        }
+                        onToggleLocalAudioMute={
+                          p.isLocal
+                            ? undefined
+                            : () => handleToggleLocalAudioMute(p)
+                        }
+                        onToggleLocalVideoMute={
+                          p.isLocal
+                            ? undefined
+                            : () => handleToggleLocalVideoMute(p)
                         }
                       />
                     </div>
@@ -1459,6 +1630,12 @@ export function InstantWebRTCSession({
                     remoteParticipants[0].identity,
                     "camera",
                   )}
+                  isAudioLocallyMuted={locallyMutedAudioIds.has(
+                    remoteParticipants[0].identity,
+                  )}
+                  isVideoLocallyMuted={locallyMutedVideoIds.has(
+                    remoteParticipants[0].identity,
+                  )}
                   onTogglePin={() =>
                     togglePinTarget({
                       identity: remoteParticipants[0].identity,
@@ -1470,6 +1647,12 @@ export function InstantWebRTCSession({
                       identity: remoteParticipants[0].identity,
                       kind: "camera",
                     })
+                  }
+                  onToggleLocalAudioMute={() =>
+                    handleToggleLocalAudioMute(remoteParticipants[0])
+                  }
+                  onToggleLocalVideoMute={() =>
+                    handleToggleLocalVideoMute(remoteParticipants[0])
                   }
                 />
               </div>
@@ -1524,6 +1707,12 @@ export function InstantWebRTCSession({
                         <ParticipantTile
                           participant={p}
                           isPinned={isTargetPinned(p.identity, "camera")}
+                          isAudioLocallyMuted={
+                            !p.isLocal && locallyMutedAudioIds.has(p.identity)
+                          }
+                          isVideoLocallyMuted={
+                            !p.isLocal && locallyMutedVideoIds.has(p.identity)
+                          }
                           onTogglePin={() =>
                             togglePinTarget({
                               identity: p.identity,
@@ -1535,6 +1724,16 @@ export function InstantWebRTCSession({
                               identity: p.identity,
                               kind: "camera",
                             })
+                          }
+                          onToggleLocalAudioMute={
+                            p.isLocal
+                              ? undefined
+                              : () => handleToggleLocalAudioMute(p)
+                          }
+                          onToggleLocalVideoMute={
+                            p.isLocal
+                              ? undefined
+                              : () => handleToggleLocalVideoMute(p)
                           }
                         />
                       </div>
@@ -1925,9 +2124,77 @@ export function InstantWebRTCSession({
                           </span>
                         )}
                       </p>
+                      {!p.isLocal &&
+                        (locallyMutedAudioIds.has(p.identity) ||
+                          locallyMutedVideoIds.has(p.identity)) && (
+                          <p className="text-[11px] text-rose-300 truncate">
+                            {[
+                              locallyMutedAudioIds.has(p.identity) &&
+                                "Audio muted for you",
+                              locallyMutedVideoIds.has(p.identity) &&
+                                "Video muted for you",
+                            ]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </p>
+                        )}
                     </div>
                   </button>
                   <div className="flex items-center gap-1.5 shrink-0">
+                    {!p.isLocal && (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleLocalAudioMute(p)}
+                          title={
+                            locallyMutedAudioIds.has(p.identity)
+                              ? "Unmute audio for you"
+                              : "Mute audio for you"
+                          }
+                          aria-label={
+                            locallyMutedAudioIds.has(p.identity)
+                              ? `Unmute ${p.name} audio for you`
+                              : `Mute ${p.name} audio for you`
+                          }
+                          className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
+                            locallyMutedAudioIds.has(p.identity)
+                              ? "bg-[#d93025]/90 border-red-400/50 text-white"
+                              : "bg-white/[0.06] border-white/10 text-slate-300 hover:bg-white/15 hover:text-white"
+                          }`}
+                        >
+                          {locallyMutedAudioIds.has(p.identity) ? (
+                            <VolumeX className="w-3.5 h-3.5" />
+                          ) : (
+                            <Volume2 className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleLocalVideoMute(p)}
+                          title={
+                            locallyMutedVideoIds.has(p.identity)
+                              ? "Show video for you"
+                              : "Disable video for you"
+                          }
+                          aria-label={
+                            locallyMutedVideoIds.has(p.identity)
+                              ? `Show ${p.name} video for you`
+                              : `Disable ${p.name} video for you`
+                          }
+                          className={`flex h-7 w-7 items-center justify-center rounded-full border transition-colors ${
+                            locallyMutedVideoIds.has(p.identity)
+                              ? "bg-[#d93025]/90 border-red-400/50 text-white"
+                              : "bg-white/[0.06] border-white/10 text-slate-300 hover:bg-white/15 hover:text-white"
+                          }`}
+                        >
+                          {locallyMutedVideoIds.has(p.identity) ? (
+                            <VideoOff className="w-3.5 h-3.5" />
+                          ) : (
+                            <Video className="w-3.5 h-3.5" />
+                          )}
+                        </button>
+                      </>
+                    )}
                     {p.screenTrack && (
                       <button
                         type="button"
@@ -1991,15 +2258,24 @@ export function InstantWebRTCSession({
                     >
                       <Maximize2 className="w-3.5 h-3.5" />
                     </button>
-                    {p.isMicEnabled ? (
-                      <Mic className="w-4 h-4 text-[#7eb8aa]" />
-                    ) : (
-                      <MicOff className="w-4 h-4 text-red-400" />
+                    {p.isLocal && (
+                      <>
+                        {p.isMicEnabled ? (
+                          <Mic className="w-4 h-4 text-[#7eb8aa]" />
+                        ) : (
+                          <MicOff className="w-4 h-4 text-red-400" />
+                        )}
+                        {p.isCameraEnabled ? (
+                          <Video className="w-4 h-4 text-[#7eb8aa]" />
+                        ) : (
+                          <VideoOff className="w-4 h-4 text-red-400" />
+                        )}
+                      </>
                     )}
-                    {p.isCameraEnabled ? (
-                      <Video className="w-4 h-4 text-[#7eb8aa]" />
-                    ) : (
-                      <VideoOff className="w-4 h-4 text-red-400" />
+                    {!p.isLocal && !p.isMicEnabled && (
+                      <span title="Participant muted their mic">
+                        <MicOff className="w-3.5 h-3.5 text-red-400" />
+                      </span>
                     )}
                   </div>
                 </div>
@@ -2128,6 +2404,60 @@ export function InstantWebRTCSession({
             </div>
 
             <div className="pointer-events-auto flex items-center gap-2">
+              {!expandedParticipant.isLocal && (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      handleToggleLocalAudioMute(expandedParticipant)
+                    }
+                    className={`rounded-full border px-3 text-xs font-medium backdrop-blur-md ${
+                      locallyMutedAudioIds.has(expandedParticipant.identity)
+                        ? "bg-[#d93025]/90 border-red-300/40 text-white hover:bg-[#c5221f]"
+                        : "bg-black/65 border-white/15 text-white hover:bg-black/80"
+                    }`}
+                  >
+                    {locallyMutedAudioIds.has(expandedParticipant.identity) ? (
+                      <>
+                        <VolumeX className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Unmute for me</span>
+                      </>
+                    ) : (
+                      <>
+                        <Volume2 className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Mute for me</span>
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() =>
+                      handleToggleLocalVideoMute(expandedParticipant)
+                    }
+                    className={`rounded-full border px-3 text-xs font-medium backdrop-blur-md ${
+                      locallyMutedVideoIds.has(expandedParticipant.identity)
+                        ? "bg-[#d93025]/90 border-red-300/40 text-white hover:bg-[#c5221f]"
+                        : "bg-black/65 border-white/15 text-white hover:bg-black/80"
+                    }`}
+                  >
+                    {locallyMutedVideoIds.has(expandedParticipant.identity) ? (
+                      <>
+                        <VideoOff className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Show video</span>
+                      </>
+                    ) : (
+                      <>
+                        <Video className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Hide video</span>
+                      </>
+                    )}
+                  </Button>
+                </>
+              )}
               <Button
                 type="button"
                 size="sm"
@@ -2185,7 +2515,9 @@ export function InstantWebRTCSession({
                 className="w-full h-full object-contain rounded-2xl"
               />
             ) : expandedParticipant.isCameraEnabled &&
-              expandedParticipant.cameraTrack ? (
+              expandedParticipant.cameraTrack &&
+              !(!expandedParticipant.isLocal &&
+                locallyMutedVideoIds.has(expandedParticipant.identity)) ? (
               <TrackVideo
                 track={expandedParticipant.cameraTrack}
                 muted={expandedParticipant.isLocal}
@@ -2208,7 +2540,10 @@ export function InstantWebRTCSession({
                 </Avatar>
                 <p className="text-sm text-slate-400 flex items-center gap-1.5">
                   <VideoOff className="h-4 w-4" />
-                  Camera off
+                  {!expandedParticipant.isLocal &&
+                  locallyMutedVideoIds.has(expandedParticipant.identity)
+                    ? "Video muted by you"
+                    : "Camera off"}
                 </p>
               </div>
             )}

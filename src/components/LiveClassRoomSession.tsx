@@ -18,6 +18,7 @@ import {
   Users,
   Video,
   VideoOff,
+  Volume2,
   VolumeX,
   X,
 } from "lucide-react";
@@ -42,6 +43,7 @@ import {
   moderateLiveClassRemove,
 } from "../lib/api";
 import { isScreenShareSupported } from "../lib/screenShareSupport";
+import { useLocalParticipantMutes } from "../lib/useLocalParticipantMutes";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -248,6 +250,15 @@ export function LiveClassRoomSession({
     null,
   );
 
+  const {
+    locallyMutedAudioIds,
+    locallyMutedVideoIds,
+    toggleLocalAudioMute,
+    toggleLocalVideoMute,
+    enforceLocalMutesOnPublication,
+    resetLocalMutes,
+  } = useLocalParticipantMutes();
+
   useEffect(() => {
     showChatRef.current = showChat;
     if (showChat) setUnreadCount(0);
@@ -370,9 +381,17 @@ export function LiveClassRoomSession({
           setToastMessage(`${p.name || "Participant"} left the class`);
           syncParticipantsFromRoom(room);
         })
-        .on(RoomEvent.TrackPublished, handleSync)
+        .on(RoomEvent.TrackPublished, (pub, participant) => {
+          if (!active) return;
+          enforceLocalMutesOnPublication(pub, participant);
+          syncParticipantsFromRoom(room);
+        })
         .on(RoomEvent.TrackUnpublished, handleSync)
-        .on(RoomEvent.TrackSubscribed, handleSync)
+        .on(RoomEvent.TrackSubscribed, (_track, pub, participant) => {
+          if (!active) return;
+          enforceLocalMutesOnPublication(pub, participant);
+          syncParticipantsFromRoom(room);
+        })
         .on(RoomEvent.TrackUnsubscribed, handleSync)
         .on(RoomEvent.TrackMuted, (pub, participant) => {
           if (
@@ -498,9 +517,16 @@ export function LiveClassRoomSession({
       if (countdownTimer) clearInterval(countdownTimer);
       if (livekitRoom) void livekitRoom.disconnect();
       roomRef.current = null;
+      resetLocalMutes();
       void leaveLiveClassSession(sessionId);
     };
-  }, [sessionId, onSessionError, syncParticipantsFromRoom]);
+  }, [
+    sessionId,
+    onSessionError,
+    syncParticipantsFromRoom,
+    enforceLocalMutesOnPublication,
+    resetLocalMutes,
+  ]);
 
   const toggleVideo = async () => {
     const room = roomRef.current;
@@ -587,6 +613,28 @@ export function LiveClassRoomSession({
     onLeave();
   };
 
+  const handleToggleLocalAudioMute = (p: ParticipantViewModel) => {
+    if (p.isLocal) return;
+    const nowMuted = toggleLocalAudioMute(p.identity, roomRef.current);
+    if (roomRef.current) syncParticipantsFromRoom(roomRef.current);
+    setToastMessage(
+      nowMuted
+        ? `Muted ${p.name}'s audio for you`
+        : `Unmuted ${p.name}'s audio for you`,
+    );
+  };
+
+  const handleToggleLocalVideoMute = (p: ParticipantViewModel) => {
+    if (p.isLocal) return;
+    const nowDisabled = toggleLocalVideoMute(p.identity, roomRef.current);
+    if (roomRef.current) syncParticipantsFromRoom(roomRef.current);
+    setToastMessage(
+      nowDisabled
+        ? `Disabled ${p.name}'s video for you`
+        : `Enabled ${p.name}'s video for you`,
+    );
+  };
+
   const handleMuteParticipant = async (targetIdentity: string) => {
     setModeratingIdentity(targetIdentity);
     try {
@@ -664,7 +712,7 @@ export function LiveClassRoomSession({
     <div className="dark fixed inset-0 z-50 flex flex-col bg-[#0e1218] text-white select-none overflow-hidden">
       {/* Hidden Remote Audio Elements */}
       {participants
-        .filter((p) => !p.isLocal)
+        .filter((p) => !p.isLocal && !locallyMutedAudioIds.has(p.identity))
         .map((p) => (
           <div key={`audio-${p.identity}`}>
             {p.audioTrack && (
@@ -777,18 +825,49 @@ export function LiveClassRoomSession({
       {/* Main Stage + Optional Drawer */}
       <div className="flex-1 min-h-0 flex relative overflow-hidden">
         <main className="flex-1 min-w-0 p-3 sm:p-4 flex flex-col gap-3 overflow-hidden">
-          {stageParticipant && stageTrack ? (
+          {stageParticipant &&
+          (stageTrack ||
+            (effectiveStageTarget?.kind === "camera" &&
+              !stageParticipant.isLocal &&
+              locallyMutedVideoIds.has(stageParticipant.identity))) ? (
             <div className="flex-1 min-h-0 flex flex-col gap-3">
               <div className="relative flex-1 min-h-0 rounded-2xl bg-[#141922] border border-white/10 overflow-hidden">
-                <TrackVideo
-                  track={stageTrack}
-                  muted={stageParticipant.isLocal}
-                  mirror={
-                    stageParticipant.isLocal &&
-                    effectiveStageTarget?.kind !== "screen"
-                  }
-                  className="w-full h-full object-contain"
-                />
+                {stageTrack &&
+                (effectiveStageTarget?.kind === "screen" ||
+                  stageParticipant.isLocal ||
+                  !locallyMutedVideoIds.has(stageParticipant.identity)) ? (
+                  <TrackVideo
+                    track={stageTrack}
+                    muted={stageParticipant.isLocal}
+                    mirror={
+                      stageParticipant.isLocal &&
+                      effectiveStageTarget?.kind !== "screen"
+                    }
+                    className="w-full h-full object-contain"
+                  />
+                ) : (
+                  <div className="flex h-full w-full flex-col items-center justify-center gap-2 p-4">
+                    <Avatar className="h-20 w-20 ring-1 ring-white/15">
+                      {stageParticipant.avatarUrl ? (
+                        <AvatarImage
+                          src={stageParticipant.avatarUrl}
+                          alt={stageParticipant.name}
+                          draggable={false}
+                        />
+                      ) : null}
+                      <AvatarFallback className="bg-teal-900/50 text-teal-200 text-2xl font-semibold">
+                        {stageParticipant.name.charAt(0).toUpperCase()}
+                      </AvatarFallback>
+                    </Avatar>
+                    <p className="text-xs text-slate-400 flex items-center gap-1">
+                      <VideoOff className="w-3.5 h-3.5" />
+                      {!stageParticipant.isLocal &&
+                      locallyMutedVideoIds.has(stageParticipant.identity)
+                        ? "Video muted by you"
+                        : "Camera off"}
+                    </p>
+                  </div>
+                )}
                 <div className="absolute bottom-3 left-3 flex items-center gap-2 rounded-full bg-black/65 px-3 py-1 text-xs">
                   <span className="font-semibold">
                     {stageParticipant.name}
@@ -799,55 +878,126 @@ export function LiveClassRoomSession({
                       Teacher
                     </Badge>
                   )}
+                  {!stageParticipant.isLocal &&
+                    locallyMutedAudioIds.has(stageParticipant.identity) && (
+                      <Badge className="bg-rose-600 text-white text-[10px] px-1.5 py-0">
+                        Muted by you
+                      </Badge>
+                    )}
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="secondary"
-                  onClick={() => setPinnedTarget(null)}
-                  className="absolute top-3 right-3 h-8 px-2.5 bg-black/60 text-white hover:bg-black/80"
-                >
-                  <PinOff className="w-3.5 h-3.5 mr-1" />
-                  Exit Focus
-                </Button>
+                <div className="absolute top-3 right-3 flex items-center gap-1.5">
+                  {!stageParticipant.isLocal && (
+                    <>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          handleToggleLocalAudioMute(stageParticipant)
+                        }
+                        title={
+                          locallyMutedAudioIds.has(stageParticipant.identity)
+                            ? "Unmute audio for you"
+                            : "Mute audio for you"
+                        }
+                        className={`h-8 px-2.5 text-white ${
+                          locallyMutedAudioIds.has(stageParticipant.identity)
+                            ? "bg-rose-600/90 hover:bg-rose-600"
+                            : "bg-black/60 hover:bg-black/80"
+                        }`}
+                      >
+                        {locallyMutedAudioIds.has(stageParticipant.identity) ? (
+                          <VolumeX className="w-3.5 h-3.5" />
+                        ) : (
+                          <Volume2 className="w-3.5 h-3.5" />
+                        )}
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        onClick={() =>
+                          handleToggleLocalVideoMute(stageParticipant)
+                        }
+                        title={
+                          locallyMutedVideoIds.has(stageParticipant.identity)
+                            ? "Show video for you"
+                            : "Disable video for you"
+                        }
+                        className={`h-8 px-2.5 text-white ${
+                          locallyMutedVideoIds.has(stageParticipant.identity)
+                            ? "bg-rose-600/90 hover:bg-rose-600"
+                            : "bg-black/60 hover:bg-black/80"
+                        }`}
+                      >
+                        {locallyMutedVideoIds.has(stageParticipant.identity) ? (
+                          <VideoOff className="w-3.5 h-3.5" />
+                        ) : (
+                          <Video className="w-3.5 h-3.5" />
+                        )}
+                      </Button>
+                    </>
+                  )}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="secondary"
+                    onClick={() => setPinnedTarget(null)}
+                    className="h-8 px-2.5 bg-black/60 text-white hover:bg-black/80"
+                  >
+                    <PinOff className="w-3.5 h-3.5 mr-1" />
+                    Exit Focus
+                  </Button>
+                </div>
               </div>
 
               <div className="flex gap-2 overflow-x-auto pb-1 h-28 shrink-0">
-                {participants.map((p) => (
-                  <div
-                    key={p.identity}
-                    onClick={() =>
-                      setPinnedTarget({ identity: p.identity, kind: "camera" })
-                    }
-                    className="relative w-40 shrink-0 rounded-xl bg-[#181d26] border border-white/10 overflow-hidden cursor-pointer"
-                  >
-                    {p.isCameraEnabled && p.cameraTrack ? (
-                      <TrackVideo
-                        track={p.cameraTrack}
-                        muted={p.isLocal}
-                        mirror={p.isLocal}
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <div className="flex h-full items-center justify-center">
-                        <Avatar className="h-10 w-10">
-                          {p.avatarUrl ? (
-                            <AvatarImage src={p.avatarUrl} draggable={false} />
-                          ) : null}
-                          <AvatarFallback className="bg-teal-900/60 text-teal-200 text-sm">
-                            {p.name.charAt(0).toUpperCase()}
-                          </AvatarFallback>
-                        </Avatar>
-                      </div>
-                    )}
-                    <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between text-[11px] bg-black/60 rounded px-1.5 py-0.5">
-                      <span className="truncate">{p.name}</span>
-                      {!p.isMicEnabled && (
-                        <MicOff className="w-3 h-3 text-rose-400 shrink-0" />
+                {participants.map((p) => {
+                  const isVideoMutedLocally =
+                    !p.isLocal && locallyMutedVideoIds.has(p.identity);
+                  return (
+                    <div
+                      key={p.identity}
+                      onClick={() =>
+                        setPinnedTarget({ identity: p.identity, kind: "camera" })
+                      }
+                      className="relative w-40 shrink-0 rounded-xl bg-[#181d26] border border-white/10 overflow-hidden cursor-pointer"
+                    >
+                      {p.isCameraEnabled &&
+                      p.cameraTrack &&
+                      !isVideoMutedLocally ? (
+                        <TrackVideo
+                          track={p.cameraTrack}
+                          muted={p.isLocal}
+                          mirror={p.isLocal}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-full items-center justify-center">
+                          <Avatar className="h-10 w-10">
+                            {p.avatarUrl ? (
+                              <AvatarImage
+                                src={p.avatarUrl}
+                                draggable={false}
+                              />
+                            ) : null}
+                            <AvatarFallback className="bg-teal-900/60 text-teal-200 text-sm">
+                              {p.name.charAt(0).toUpperCase()}
+                            </AvatarFallback>
+                          </Avatar>
+                        </div>
                       )}
+                      <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between text-[11px] bg-black/60 rounded px-1.5 py-0.5">
+                        <span className="truncate">{p.name}</span>
+                        {!p.isLocal && locallyMutedAudioIds.has(p.identity) ? (
+                          <VolumeX className="w-3 h-3 text-rose-400 shrink-0" />
+                        ) : !p.isMicEnabled ? (
+                          <MicOff className="w-3 h-3 text-rose-400 shrink-0" />
+                        ) : null}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           ) : (
@@ -862,13 +1012,19 @@ export function LiveClassRoomSession({
                 }`}
               >
                 {pagedParticipants.map((p) => {
-                  const hasVideo = Boolean(p.isCameraEnabled && p.cameraTrack);
+                  const isAudioLocallyMuted =
+                    !p.isLocal && locallyMutedAudioIds.has(p.identity);
+                  const isVideoLocallyMuted =
+                    !p.isLocal && locallyMutedVideoIds.has(p.identity);
+                  const hasVideo = Boolean(
+                    p.isCameraEnabled && p.cameraTrack && !isVideoLocallyMuted,
+                  );
                   const isTeacherTile = p.role === "TEACHER";
                   return (
                     <div
                       key={p.identity}
                       className={`group relative overflow-hidden rounded-2xl bg-[#181d26] border transition-colors ${
-                        p.isSpeaking
+                        p.isSpeaking && !isAudioLocallyMuted
                           ? "border-teal-400 ring-2 ring-teal-400/40"
                           : isTeacherTile
                             ? "border-teal-500/40"
@@ -898,14 +1054,76 @@ export function LiveClassRoomSession({
                           </Avatar>
                           <p className="text-xs text-slate-400 flex items-center gap-1">
                             <VideoOff className="w-3.5 h-3.5" />
-                            Camera off
+                            {isVideoLocallyMuted
+                              ? "Video muted by you"
+                              : "Camera off"}
                           </p>
                         </div>
                       )}
 
-                      {/* Pin / Teacher Moderation Quick Actions */}
-                      <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
-                        {p.cameraTrack && (
+                      {/* Local Mute, Pin & Teacher Moderation Quick Actions */}
+                      <div
+                        className={`absolute top-2.5 right-2.5 flex items-center gap-1.5 transition-opacity ${
+                          isAudioLocallyMuted || isVideoLocallyMuted
+                            ? "opacity-100"
+                            : "opacity-100 sm:opacity-0 sm:group-hover:opacity-100"
+                        }`}
+                      >
+                        {!p.isLocal && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleLocalAudioMute(p)}
+                              title={
+                                isAudioLocallyMuted
+                                  ? "Unmute audio for you"
+                                  : "Mute audio for you"
+                              }
+                              aria-label={
+                                isAudioLocallyMuted
+                                  ? `Unmute ${p.name} audio for you`
+                                  : `Mute ${p.name} audio for you`
+                              }
+                              className={`h-8 w-8 rounded-full flex items-center justify-center border transition-colors ${
+                                isAudioLocallyMuted
+                                  ? "bg-rose-600/90 border-rose-300/40 text-white"
+                                  : "bg-black/60 hover:bg-black/80 border-white/15 text-white"
+                              }`}
+                            >
+                              {isAudioLocallyMuted ? (
+                                <VolumeX className="w-3.5 h-3.5" />
+                              ) : (
+                                <Volume2 className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleLocalVideoMute(p)}
+                              title={
+                                isVideoLocallyMuted
+                                  ? "Show video for you"
+                                  : "Disable video for you"
+                              }
+                              aria-label={
+                                isVideoLocallyMuted
+                                  ? `Show ${p.name} video for you`
+                                  : `Disable ${p.name} video for you`
+                              }
+                              className={`h-8 w-8 rounded-full flex items-center justify-center border transition-colors ${
+                                isVideoLocallyMuted
+                                  ? "bg-rose-600/90 border-rose-300/40 text-white"
+                                  : "bg-black/60 hover:bg-black/80 border-white/15 text-white"
+                              }`}
+                            >
+                              {isVideoLocallyMuted ? (
+                                <VideoOff className="w-3.5 h-3.5" />
+                              ) : (
+                                <Video className="w-3.5 h-3.5" />
+                              )}
+                            </button>
+                          </>
+                        )}
+                        {(p.cameraTrack || isVideoLocallyMuted) && (
                           <button
                             type="button"
                             onClick={() =>
@@ -942,7 +1160,7 @@ export function LiveClassRoomSession({
                                 type="button"
                                 disabled={moderatingIdentity === p.identity}
                                 onClick={() => handleMuteParticipant(p.identity)}
-                                title="Mute student mic"
+                                title="Mute student mic for everyone"
                                 className="h-8 w-8 rounded-full bg-amber-500/80 hover:bg-amber-500 flex items-center justify-center text-white"
                               >
                                 <MicOff className="w-3.5 h-3.5" />
@@ -975,17 +1193,28 @@ export function LiveClassRoomSession({
                             </span>
                           )}
                         </div>
-                        <span
-                          className={`flex h-7 w-7 items-center justify-center rounded-full bg-black/65 border border-white/10 ${
-                            p.isMicEnabled ? "text-emerald-300" : "text-rose-400"
-                          }`}
-                        >
-                          {p.isMicEnabled ? (
-                            <Mic className="w-3.5 h-3.5" />
-                          ) : (
-                            <MicOff className="w-3.5 h-3.5" />
+                        <div className="flex items-center gap-1 shrink-0">
+                          {isAudioLocallyMuted && (
+                            <span
+                              title="Audio muted by you"
+                              className="flex h-7 items-center gap-1 rounded-full bg-rose-600/90 px-2 text-[10px] font-semibold text-white border border-rose-300/30"
+                            >
+                              <VolumeX className="w-3 h-3" />
+                              Muted
+                            </span>
                           )}
-                        </span>
+                          <span
+                            className={`flex h-7 w-7 items-center justify-center rounded-full bg-black/65 border border-white/10 ${
+                              p.isMicEnabled ? "text-emerald-300" : "text-rose-400"
+                            }`}
+                          >
+                            {p.isMicEnabled ? (
+                              <Mic className="w-3.5 h-3.5" />
+                            ) : (
+                              <MicOff className="w-3.5 h-3.5" />
+                            )}
+                          </span>
+                        </div>
                       </div>
                     </div>
                   );
@@ -1054,51 +1283,126 @@ export function LiveClassRoomSession({
             )}
             <ScrollArea className="flex-1 p-3">
               <div className="space-y-2">
-                {participants.map((p) => (
-                  <div
-                    key={p.identity}
-                    className="flex items-center justify-between gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-medium truncate">
-                        {p.name}
-                        {p.isLocal ? " (You)" : ""}
-                      </p>
-                      <p className="text-[11px] text-slate-400">
-                        {p.role === "TEACHER" ? "Teacher" : "Student"}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      {!p.isMicEnabled && (
-                        <MicOff className="w-3.5 h-3.5 text-rose-400" />
-                      )}
-                      {role === "TEACHER" && !p.isLocal && (
-                        <>
-                          {p.isMicEnabled && (
+                {participants.map((p) => {
+                  const isAudioLocallyMuted =
+                    !p.isLocal && locallyMutedAudioIds.has(p.identity);
+                  const isVideoLocallyMuted =
+                    !p.isLocal && locallyMutedVideoIds.has(p.identity);
+                  return (
+                    <div
+                      key={p.identity}
+                      className="flex items-center justify-between gap-2 rounded-xl bg-white/5 px-3 py-2 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-medium truncate">
+                          {p.name}
+                          {p.isLocal ? " (You)" : ""}
+                        </p>
+                        <p className="text-[11px] text-slate-400 truncate">
+                          {p.role === "TEACHER" ? "Teacher" : "Student"}
+                          {(isAudioLocallyMuted || isVideoLocallyMuted) &&
+                            ` · ${[
+                              isAudioLocallyMuted && "Muted for you",
+                              isVideoLocallyMuted && "Video hidden for you",
+                            ]
+                              .filter(Boolean)
+                              .join(", ")}`}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-1 shrink-0">
+                        {!p.isMicEnabled && (
+                          <span title="Mic muted">
+                            <MicOff className="w-3.5 h-3.5 text-rose-400 mr-0.5" />
+                          </span>
+                        )}
+                        {!p.isLocal && (
+                          <>
                             <Button
                               type="button"
                               size="icon"
                               variant="ghost"
-                              className="h-7 w-7 text-amber-300"
-                              onClick={() => handleMuteParticipant(p.identity)}
+                              title={
+                                isAudioLocallyMuted
+                                  ? "Unmute audio for you"
+                                  : "Mute audio for you"
+                              }
+                              aria-label={
+                                isAudioLocallyMuted
+                                  ? `Unmute ${p.name} audio for you`
+                                  : `Mute ${p.name} audio for you`
+                              }
+                              className={`h-7 w-7 ${
+                                isAudioLocallyMuted
+                                  ? "bg-rose-600/90 text-white hover:bg-rose-600"
+                                  : "text-slate-300 hover:bg-white/10"
+                              }`}
+                              onClick={() => handleToggleLocalAudioMute(p)}
                             >
-                              <MicOff className="w-3.5 h-3.5" />
+                              {isAudioLocallyMuted ? (
+                                <VolumeX className="w-3.5 h-3.5" />
+                              ) : (
+                                <Volume2 className="w-3.5 h-3.5" />
+                              )}
                             </Button>
-                          )}
-                          <Button
-                            type="button"
-                            size="icon"
-                            variant="ghost"
-                            className="h-7 w-7 text-rose-400"
-                            onClick={() => handleRemoveParticipant(p.identity)}
-                          >
-                            <UserMinus className="w-3.5 h-3.5" />
-                          </Button>
-                        </>
-                      )}
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              title={
+                                isVideoLocallyMuted
+                                  ? "Show video for you"
+                                  : "Disable video for you"
+                              }
+                              aria-label={
+                                isVideoLocallyMuted
+                                  ? `Show ${p.name} video for you`
+                                  : `Disable ${p.name} video for you`
+                              }
+                              className={`h-7 w-7 ${
+                                isVideoLocallyMuted
+                                  ? "bg-rose-600/90 text-white hover:bg-rose-600"
+                                  : "text-slate-300 hover:bg-white/10"
+                              }`}
+                              onClick={() => handleToggleLocalVideoMute(p)}
+                            >
+                              {isVideoLocallyMuted ? (
+                                <VideoOff className="w-3.5 h-3.5" />
+                              ) : (
+                                <Video className="w-3.5 h-3.5" />
+                              )}
+                            </Button>
+                          </>
+                        )}
+                        {role === "TEACHER" && !p.isLocal && (
+                          <>
+                            {p.isMicEnabled && (
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                title="Mute student for everyone"
+                                className="h-7 w-7 text-amber-300"
+                                onClick={() => handleMuteParticipant(p.identity)}
+                              >
+                                <MicOff className="w-3.5 h-3.5" />
+                              </Button>
+                            )}
+                            <Button
+                              type="button"
+                              size="icon"
+                              variant="ghost"
+                              title="Remove student"
+                              className="h-7 w-7 text-rose-400"
+                              onClick={() => handleRemoveParticipant(p.identity)}
+                            >
+                              <UserMinus className="w-3.5 h-3.5" />
+                            </Button>
+                          </>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </ScrollArea>
           </aside>
